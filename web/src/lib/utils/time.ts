@@ -1,33 +1,42 @@
 import { DateTime, Duration } from "luxon";
-import type { Config } from "./config";
+import type { Config, Server } from "./config";
 
 /** Fixed UTC offsets of each game server. Servers don't observe daylight saving time. */
-export const ServerTimeZones: Record<Config["server"], string> = {
+export const ServerTimeZones: Record<Server, string> = {
   America: "UTC-5",
   Europe: "UTC+1",
   Asia: "UTC+8",
   "TW, HK, MO": "UTC+8",
 };
 
-/** Daily reset happens at 4AM server time. */
+// Provisional fixed offsets and reset for Silver Palace, to recheck at launch.
+export const SilverPalaceTimeZones: Record<Server, string> = {
+  America: "UTC-5",
+  Europe: "UTC+1",
+  Asia: "UTC+8",
+  "TW, HK, MO": "UTC+8",
+};
+export const SilverPalaceResetHour = 4;
+
+/** Genshin daily reset happens at 4AM server time. */
 export const ServerResetHour = 4;
 
 /** Returns `ms` (Unix time in milliseconds) as a time on the given server. */
-export function getServerTime(ms: number, server: Config["server"]) {
-  return DateTime.fromMillis(ms, { zone: ServerTimeZones[server] });
+export function getServerTime(ms: number, server: Server, zones = ServerTimeZones) {
+  return DateTime.fromMillis(ms, { zone: zones[server] });
 }
 
 /** Returns `ms` as a time in the zone times are shown in: the browser's, or the selected server's. */
-export function getDisplayTime(ms: number, config: Pick<Config, "timeZone" | "server">) {
-  return DateTime.fromMillis(ms, { zone: config.timeZone === "local" ? "system" : ServerTimeZones[config.server] });
+export function getDisplayTime(ms: number, config: Pick<Config, "timeZone" | "server">, zones = ServerTimeZones) {
+  return DateTime.fromMillis(ms, { zone: config.timeZone === "local" ? "system" : zones[config.server] });
 }
 
 /** Returns the time of the next daily reset after `current`, in the same zone as `current`. */
-export function getServerResetTime(current: DateTime) {
+export function getServerResetTime(current: DateTime, resetHour = ServerResetHour) {
   return current
     .startOf("hour")
-    .plus({ days: current.hour < ServerResetHour ? 0 : 1 })
-    .set({ hour: ServerResetHour });
+    .plus({ days: current.hour < resetHour ? 0 : 1 })
+    .set({ hour: resetHour });
 }
 
 /**

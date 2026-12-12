@@ -1,5 +1,6 @@
 <script lang="ts">
   import "../app.css";
+  import { page } from "$app/state";
   import { onMount, type Snippet } from "svelte";
   import { dev } from "$app/env";
   import { config } from "#lib/session.svelte.ts";
@@ -11,6 +12,9 @@
   let { children }: { children: Snippet } = $props();
 
   $effect(() => applyTheme(config.theme));
+  $effect(() => {
+    document.documentElement.classList.toggle("silver-palace", page.params.game === "silver-palace");
+  });
 
   $effect(() => {
     document.documentElement.lang = locale.current;

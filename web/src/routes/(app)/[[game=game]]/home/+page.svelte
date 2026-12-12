@@ -1,16 +1,17 @@
 <script lang="ts">
+  import { getGame } from "#lib/game.ts";
   import Clock from "#lib/components/home/Clock.svelte";
-  import Resin from "#lib/components/home/Resin.svelte";
+  import Energy from "#lib/components/home/Energy.svelte";
   import RealmCurrency from "#lib/components/home/RealmCurrency.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  const game = getGame();
 </script>
 
 <svelte:head>
-  <title>{m.genshin_schedule()}</title>
+  <title>{game.title()}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-16">
   <Clock />
-  <Resin />
-  <RealmCurrency />
+  <Energy />
+  {#if game.id === "genshin"}<RealmCurrency />{/if}
 </div>

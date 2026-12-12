@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { getGame } from "#lib/game.ts";
   import { CommandIcon } from "@lucide/svelte";
   import { splitMessage } from "#lib/utils/message.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Tooltip from "./ui/Tooltip.svelte";
   import GitHubIcon from "./ui/GitHubIcon.svelte";
+
+  const game = getGame();
 
   let { showShortcuts }: { showShortcuts: () => void } = $props();
 
@@ -17,7 +20,7 @@
 </script>
 
 <footer class="flex flex-col gap-4 p-4 text-center text-gray-500">
-  <p class="text-sm">{m.disclaimer()}</p>
+  <p class="text-sm">{game.disclaimer()}</p>
 
   <p class="text-sm [--link-color:var(--color-link-pink)]">
     {#each splitMessage(m.credits, ["seekr", "chiya", "contributors"]) as part, i (i)}

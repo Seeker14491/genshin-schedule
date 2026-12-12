@@ -11,6 +11,7 @@ import {
   withDefaults,
   writeLocalConfig,
 } from "./utils/config";
+import { updateNotifications } from "./utils/notifications";
 import { ConfigSync } from "./utils/sync";
 import { toaster } from "./components/ui/toaster.svelte";
 import { m } from "./paraglide/messages.js";
@@ -54,14 +55,6 @@ type Session = {
 
 let session: Session | undefined;
 let starting: Promise<void> | undefined;
-
-/** Whether the config is synchronized to an account, as opposed to stored in the browser. */
-export const sessionState = $state({ synchronized: false });
-
-/** The auth token of the current session. It differs from the cookie's after signing in or out in another tab. */
-export function getSessionToken() {
-  return session?.token;
-}
 
 /**
  * Loads the config for the user in the auth cookie, unless it's already loaded.
@@ -147,7 +140,8 @@ async function start(fetchFn: typeof fetch): Promise<void> {
       }
     });
 
-    const stopSync = configSync.start();
+    // Only local edits should queue reminders. A downloaded counter already has its own reminder.
+    const stopSync = configSync.start((before, after) => updateNotifications(current.token, before, after));
     const stopRefreshing = refreshWhileVisible(() => {
       if (!followOtherTab()) {
         void configSync.refresh();
@@ -160,7 +154,6 @@ async function start(fetchFn: typeof fetch): Promise<void> {
     };
 
     session = current;
-    sessionState.synchronized = true;
   } else {
     session?.stop();
     store.set(readLocalConfig(localStorage, defaults));
@@ -178,8 +171,6 @@ async function start(fetchFn: typeof fetch): Promise<void> {
         window.removeEventListener("storage", handleStorage);
       },
     };
-
-    sessionState.synchronized = false;
   }
 }
 

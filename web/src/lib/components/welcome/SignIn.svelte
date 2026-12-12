@@ -13,6 +13,7 @@
   let password = $state("");
   let loading = $state(false);
   let error = $state<Error>();
+  let { destination }: { destination: string } = $props();
 </script>
 
 <!-- signs in, or creates an account if the username doesn't exist yet -->
@@ -26,7 +27,7 @@
       const { token } = await createApiClient().auth({ username, password });
 
       setAuthToken(token);
-      await goto("/home");
+      await goto(destination);
     } catch (e) {
       error = e as Error;
       loading = false;
@@ -85,7 +86,7 @@
         disabled={loading}
         onclick={() => {
           setAuthToken(AnonymousToken);
-          goto("/home");
+          goto(destination);
         }}
       >
         <UserXIcon />

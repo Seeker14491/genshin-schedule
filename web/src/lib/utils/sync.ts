@@ -41,8 +41,8 @@ export class ConfigSync {
    * Starts watching the store for changes. Returns a function that stops synchronizing, after which requests that are
    * still underway are ignored, so that they can't change the store of the next session.
    */
-  start() {
-    const unsubscribe = this.store.subscribe(() => {
+  start(onLocalChange?: (previous: Config, current: Config) => void) {
+    const unsubscribe = this.store.subscribe((previous) => {
       // data from the server doesn't need to be sent back
       if (this.updating) {
         return;
@@ -50,6 +50,7 @@ export class ConfigSync {
 
       clearTimeout(this.timeout);
       this.timeout = setTimeout(() => void this.flush(), this.delay);
+      onLocalChange?.(previous, this.store.get());
     });
 
     return () => {

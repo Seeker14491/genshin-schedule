@@ -2,6 +2,7 @@
   import AppShell from "#lib/components/AppShell.svelte";
   import Welcome from "#lib/components/welcome/Welcome.svelte";
   import { m } from "#lib/paraglide/messages.js";
+  let { data } = $props();
 </script>
 
 <svelte:head>
@@ -9,5 +10,5 @@
 </svelte:head>
 
 <AppShell header={false}>
-  <Welcome />
+  <Welcome destination={data.destination} />
 </AppShell>

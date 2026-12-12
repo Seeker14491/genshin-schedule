@@ -176,3 +176,27 @@ describe("validateConfigData", () => {
     });
   });
 });
+
+describe("Silver Palace settings", () => {
+  it("adds defaults to a Genshin backup without changing existing data", () => {
+    const data = { resin: { value: 180, time: 100 }, resinNotifyMark: 150, legacy: 1 };
+    expect(withDefaults(data, defaults)).toMatchObject({
+      ...data,
+      vitality: { value: 0, time: 1000 },
+      vitalityNotifyMark: 240,
+    });
+  });
+
+  it("validates imported values against the appropriate game", () => {
+    expect(validateConfigData('{"vitalityNotifyMark":240}')).toMatchObject({ valid: true });
+    for (const [key, value] of Object.entries({
+      vitalityNotifyMark: 241,
+      vitality: { value: "0", time: 0 },
+      vitalityCalcButtons: [10, null],
+      silverPalaceTimeZone: "moon",
+      silverPalaceServer: "Mars",
+    })) {
+      expect(validateConfigData(JSON.stringify({ [key]: value }))).toEqual({ valid: false, reason: "value", key });
+    }
+  });
+});

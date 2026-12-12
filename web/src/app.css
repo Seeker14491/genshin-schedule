@@ -165,6 +165,21 @@
     --shadow-inset: inset 0 0 0 1px rgb(212 212 216 / 0.05);
   }
 
+  html.silver-palace {
+    --font-heading: Georgia, "Times New Roman", serif;
+  }
+
+  html.dark.silver-palace {
+    --color-bg: #101f27;
+    --color-bg-subtle: #162933;
+    --color-bg-muted: #223b47;
+    --color-border: #2c4651;
+    --color-gray-500: #95aab5;
+    --color-gray-subtle: #20353e;
+    --color-gray-muted: #304a55;
+    --color-gray-emphasized: #45616c;
+  }
+
   @font-face {
     font-family: "Genshin";
     src: url("./lib/assets/fonts/Genshin.woff2") format("woff2");

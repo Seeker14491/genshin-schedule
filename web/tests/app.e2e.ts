@@ -42,7 +42,7 @@ test("signs in and shows the home page", async ({ page }) => {
   await page.getByPlaceholder("Password").fill("secret");
   await page.getByRole("button", { name: "Submit" }).click();
 
-  await expect(page).toHaveURL("/home");
+  await expect(page).toHaveURL("/genshin/home");
   await expect(resinInput(page)).toBeVisible();
   expect(api.find("GET", "/sync")).toHaveLength(1);
   expect((await page.context().cookies()).find((c) => c.name === "token")?.value).toBe("auth-token");
@@ -63,7 +63,7 @@ test("shows the server's error when signing in fails", async ({ page }) => {
 
 test("sends changes to the server", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   const patch = page.waitForRequest((r) => r.method() === "PATCH");
@@ -77,7 +77,7 @@ test("sends changes to the server", async ({ page }) => {
 
 test("keeps local changes when another device changed other settings", async ({ page }) => {
   const api = await signIn(page, { theme: "light", resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   // another device changes the data
@@ -96,12 +96,12 @@ test("keeps local changes when another device changed other settings", async ({ 
 
 test("shows changes made on another device when returning to the page", async ({ page }) => {
   const api = await signIn(page, { theme: "light", resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   // another device changes the data while the page is in the background
   api.token = "elsewhere";
-  api.data = { theme: "dark", resin: { value: 180, time: Now } };
+  api.data = { theme: "dark", resin: { value: 180, time: Now }, vitality: { value: 40, time: Now } };
 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
@@ -109,14 +109,15 @@ test("shows changes made on another device when returning to the page", async ({
   await expect(page.locator("html")).toHaveClass(/dark/);
   expect(api.find("GET", "/sync")).toHaveLength(2);
 
-  // the downloaded data isn't sent back
-  await page.waitForTimeout(1000);
+  // Downloading both counters must not send either reminder back to the server.
+  await page.waitForTimeout(1200);
+  expect(api.requests.filter((r) => r.url().includes("/notifications/"))).toHaveLength(0);
   expect(api.find("PATCH", "/sync")).toHaveLength(0);
 });
 
 test("follows signing in to another account in another tab", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   // a change that fails to save
@@ -141,7 +142,7 @@ test("follows signing in to another account in another tab", async ({ page }) =>
 
 test("saves changes to the account the page shows after another tab switched accounts", async ({ page }) => {
   await signIn(page, { resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   await page.context().addCookies([{ name: "token", value: "other-token", url: "http://localhost:4174" }]);
@@ -154,7 +155,7 @@ test("saves changes to the account the page shows after another tab switched acc
 
 test("queues Discord notifications for the account the page shows after switching in another tab", async ({ page }) => {
   await signIn(page, { resin: { value: 100, time: Now }, resinNotifyMark: 160 });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   await page.context().addCookies([{ name: "token", value: "other-token", url: "http://localhost:4174" }]);
@@ -181,7 +182,7 @@ test("loads the other account when another tab switches accounts during loading"
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: api.token, data }) });
   });
 
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(resinInput(page)).toHaveValue("30");
   expect(api.find("GET", "/sync").at(-1)!.headers().authorization).toBe("Bearer other-token");
@@ -201,7 +202,7 @@ test("keeps another tab's sign-in when the token is rejected during loading", as
     await route.fulfill({ status: 401, body: "Unauthorized." });
   });
 
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(resinInput(page)).toHaveValue("30");
   expect(api.find("GET", "/sync").at(-1)!.headers().authorization).toBe("Bearer other-token");
@@ -210,7 +211,7 @@ test("keeps another tab's sign-in when the token is rejected during loading", as
 
 test("follows signing out in another tab", async ({ page }) => {
   const api = await signIn(page);
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toBeVisible();
 
   await page.context().clearCookies({ name: "token" });
@@ -222,7 +223,7 @@ test("follows signing out in another tab", async ({ page }) => {
 
 test("signs out when the server rejects the token in the background", async ({ page }) => {
   const api = await signIn(page);
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toBeVisible();
 
   api.authStatus = 401;
@@ -237,7 +238,7 @@ test("signs out when the server rejects the token", async ({ page }) => {
   const api = await signIn(page);
   api.authStatus = 401;
 
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Genshin Schedule" })).toBeVisible();
@@ -248,7 +249,7 @@ test("shows an error page when the data can't be loaded", async ({ page }) => {
   const api = await signIn(page);
   api.authStatus = 500;
 
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(page.getByText("Could not load your data")).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
@@ -256,7 +257,7 @@ test("shows an error page when the data can't be loaded", async ({ page }) => {
 
 test("queues the Discord notification only when it changes", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 100, time: Now }, resinNotifyMark: 160 });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   // opening the page doesn't send anything
@@ -273,7 +274,7 @@ test("queues the Discord notification only when it changes", async ({ page }) =>
     time: Now + 40 * 8 * 60000,
     title: "Resin recharged",
     description: "You have 160 resin right now!",
-    url: "http://localhost:4174/home",
+    url: "http://localhost:4174/genshin/home",
     icon: "http://localhost:4174/resin.webp",
   });
 
@@ -287,7 +288,7 @@ test("only queues the Discord notification for resin recharging to the threshold
   // between two minutes, so that the notification's time is checked to the second
   await page.clock.setFixedTime(Now + 30000);
   const api = await signIn(page, { resin: { value: 100, time: Now }, resinNotifyMark: 160 });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   const put = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/notifications/resin"));
   await resinInput(page).fill("120");
@@ -313,7 +314,7 @@ test("only queues the Discord notification for resin recharging to the threshold
 test("leaves the Discord notification queued when its time comes", async ({ page }) => {
   // 160 resin at 30 seconds past the minute
   const api = await signIn(page, { resin: { value: 159, time: Now - 7.5 * 60000 }, resinNotifyMark: 160 });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("159");
 
   // removing it now could stop the server from sending it
@@ -327,7 +328,7 @@ test("leaves the Discord notification queued when its time comes", async ({ page
 test("removes the Discord notification when the threshold is lowered below the resin", async ({ page }) => {
   // 110 resin by now
   await signIn(page, { resin: { value: 100, time: Now - 80 * 60000 }, resinNotifyMark: 160 });
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
 
   const remove = page.waitForRequest((r) => r.method() === "DELETE" && r.url().endsWith("/notifications/resin"));
   await page.getByLabel("Send resin notification at").fill("105");
@@ -336,7 +337,7 @@ test("removes the Discord notification when the threshold is lowered below the r
 
 test("doesn't queue notifications for users who aren't signed in", async ({ page }) => {
   const api = await useLocally(page, { resin: { value: 100, time: Now }, resinNotifyMark: 160 });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await resinInput(page).fill("120");
   await page.waitForTimeout(1500);
@@ -346,7 +347,7 @@ test("doesn't queue notifications for users who aren't signed in", async ({ page
 
 test("loads data stored in the browser by users who aren't signed in", async ({ page }) => {
   await useLocally(page, { server: "Europe", resin: { value: 120, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(resinInput(page)).toHaveValue("120");
   await expect(page.getByRole("button", { name: "Europe server" })).toBeVisible();
@@ -362,7 +363,7 @@ test.describe("in Madrid", () => {
 
   test("shows local time until server time is chosen, with the server's reset either way", async ({ page }) => {
     await useLocally(page, { server: "Europe", resin: { value: 20, time: Now } });
-    await page.goto("/home");
+    await page.goto("/genshin/home");
 
     // UTC+2 in summer. Reset is at 4:00 on the server, and resin gains 7.5 an hour
     const reset = page.getByText("Europe server: Thursday, 13h until reset (117 resin)", { exact: true });
@@ -370,10 +371,10 @@ test.describe("in Madrid", () => {
     await expect(page.getByRole("heading", { name: /^4:00:00\sPM$/ })).toBeVisible();
     await expect(reset).toBeVisible();
 
-    await page.goto("/settings");
+    await page.goto("/genshin/settings");
     await expect(page.getByLabel("Time zone")).toHaveValue("local");
     await page.getByLabel("Time zone").selectOption("server");
-    await page.goto("/home");
+    await page.goto("/genshin/home");
 
     // the server is on UTC+1 all year
     await expect(page.getByText("Time in Teyvat", { exact: true })).toBeVisible();
@@ -387,7 +388,7 @@ test.describe("in British English", () => {
 
   test("shows 24-hour time, which follows the browser's locale rather than the site's language", async ({ page }) => {
     await useLocally(page, { resin: { value: 150, time: Now } });
-    await page.goto("/home");
+    await page.goto("/genshin/home");
 
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
     await expect(page.getByRole("heading", { name: "14:00:00" })).toBeVisible();
@@ -397,7 +398,7 @@ test.describe("in British English", () => {
 
 test("estimates when resin reaches each multiple of 20", async ({ page }) => {
   await useLocally(page, { resin: { value: 150, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(page.getByText(/^\d+ in /)).toHaveText([
     /^160 in 1h 20m \(3:20\sPM\)$/,
@@ -409,7 +410,7 @@ test("estimates when resin reaches each multiple of 20", async ({ page }) => {
 test("reaches resin values at the second they're due", async ({ page }) => {
   // 160 resin at 30 seconds past the minute
   await useLocally(page, { resin: { value: 159, time: Now - 7.5 * 60000 } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await expect(resinInput(page)).toHaveValue("159");
   // rounded up to the next minute
@@ -422,7 +423,7 @@ test("reaches resin values at the second they're due", async ({ page }) => {
 
 test("adds and subtracts resin with keyboard shortcuts, whichever buttons there are", async ({ page }) => {
   await useLocally(page, { resin: { value: 100, time: Now }, resinCalcButtons: [-20] });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("100");
 
   await page.keyboard.press("Digit2");
@@ -456,7 +457,7 @@ test("adds and subtracts resin with keyboard shortcuts, whichever buttons there 
 
 test("ignores resin shortcuts while the resin calculator is closed", async ({ page }) => {
   await useLocally(page, { resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await page.getByRole("button", { name: "Resin Calculator" }).click();
   await page.keyboard.press("Digit2");
@@ -467,7 +468,7 @@ test("ignores resin shortcuts while the resin calculator is closed", async ({ pa
 
 test("allows resin above the cap, up to the maximum", async ({ page }) => {
   await useLocally(page, { resin: { value: 100, time: Now } });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
 
   await resinInput(page).fill("250");
   await expect(resinInput(page)).toHaveValue("250");
@@ -489,7 +490,7 @@ test("allows resin above the cap, up to the maximum", async ({ page }) => {
 
 test("replaces resin buttons saved as the old default", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 100, time: Now }, resinCalcButtons: [-40, -30, -20, -10, 10] });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinButtons(page)).toHaveText(["-60", "-40", "-30", "-20", "-10", "+60"]);
 
   const patch = page.waitForRequest((r) => r.method() === "PATCH");
@@ -503,10 +504,10 @@ test("replaces resin buttons saved as the old default", async ({ page }) => {
 test("chooses resin buttons, which are always shown from lowest to highest", async ({ page }) => {
   // saved in another order by an earlier version, which also allowed values that can't be chosen any more
   await useLocally(page, { resin: { value: 150, time: Now }, resinCalcButtons: [10, -20, -100] });
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinButtons(page)).toHaveText(["-100", "-20", "+10"]);
 
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
   const picker = page.getByRole("group", { name: "Resin calculator buttons" });
   const toggle = (name: string) => picker.getByRole("button", { name, exact: true });
 
@@ -522,14 +523,14 @@ test("chooses resin buttons, which are always shown from lowest to highest", asy
   await expect(toggle("-60")).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("resinCalcButtons")!))).toEqual([-60, -20, 10, 60]);
 
-  await page.goto("/home");
+  await page.goto("/genshin/home");
   await expect(resinButtons(page)).toHaveText(["-60", "-20", "+10", "+60"]);
 });
 
 test("follows the system theme until another one is chosen", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await useLocally(page);
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
 
   const theme = page.getByLabel("Theme");
   await expect(theme).toHaveValue("system");
@@ -548,7 +549,7 @@ test("follows the system theme until another one is chosen", async ({ page }) =>
 
 test("sets the notification threshold to any whole number from 1 to 200", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 100, time: Now } });
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
 
   const threshold = page.getByLabel("Send resin notification at");
   await expect(threshold).toHaveValue("200");
@@ -582,7 +583,7 @@ test.describe("in Japanese", () => {
 
   test("uses the browser's language until another one is chosen", async ({ page }) => {
     await useLocally(page);
-    await page.goto("/settings");
+    await page.goto("/genshin/settings");
 
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
     await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
@@ -596,7 +597,7 @@ test.describe("in Japanese", () => {
 
 test("treats languages that are no longer available as the default", async ({ page }) => {
   await useLocally(page, { language: "nb-NO" });
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   await expect(page.getByLabel("Language")).toHaveValue("default");
@@ -604,7 +605,7 @@ test("treats languages that are no longer available as the default", async ({ pa
 
 test("checks data before overwriting it", async ({ page }) => {
   await useLocally(page);
-  await page.goto("/settings");
+  await page.goto("/genshin/settings");
   await page.getByRole("button", { name: "Manage data" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Manage data" });
@@ -625,4 +626,137 @@ test("shows a message for pages that don't exist", async ({ page }) => {
   await page.goto("/does-not-exist");
 
   await expect(page.getByText("Page not found")).toBeVisible();
+});
+
+test("redirects the original pages to Genshin and rejects unknown games", async ({ page }) => {
+  await useLocally(page);
+  for (const path of ["/home", "/settings", "/home/notifications"]) {
+    await page.goto(path + "?foo=bar");
+    await expect(page).toHaveURL("/genshin" + path + "?foo=bar");
+  }
+  await page.goto("/another-game/home");
+  await expect(page.getByText("Page not found")).toBeVisible();
+});
+
+const vitalityInput = (page: Page) => page.getByRole("spinbutton", { name: "Vitality", exact: true });
+
+test("switches games and keeps counters, clocks and calculator settings independent", async ({ page }) => {
+  await useLocally(page, {
+    theme: "dark",
+    resin: { value: 87, time: Now },
+    vitality: { value: 60, time: Now - 60 * 60000 },
+    hiddenWidgets: { realm: false },
+  });
+  await page.goto("/genshin/home");
+  await expect(resinInput(page)).toHaveValue("87");
+  await page.getByRole("link", { name: "Silver Palace" }).click();
+  await expect(page).toHaveURL("/silver-palace/home");
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(16, 31, 39)");
+  await expect(page.getByRole("heading", { name: "Vitality Calculator" })).not.toHaveCSS("font-family", /Genshin/);
+  await expect(page.getByText(/Realm Currency/)).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Vitality" })).toHaveAttribute("src", "/vitality.png");
+  await expect(vitalityInput(page)).toHaveValue("70");
+  await expect(page.getByText(/^80 in 1h /)).toBeVisible();
+  await expect(page.getByText(/^240 in 17h /)).toBeVisible();
+  await page.getByRole("button", { name: "Americas server" }).click();
+  await expect(page.getByText("Europe server: Thursday, 13h until reset (200 Vitality)")).toBeVisible();
+  await page.keyboard.press("Digit2");
+  await expect(vitalityInput(page)).toHaveValue("50");
+  await page.getByRole("link", { name: "Notifications" }).click();
+  await expect(page).toHaveURL("/silver-palace/home/notifications");
+  await page.getByRole("link", { name: "Settings" }).last().click();
+  await expect(page).toHaveURL("/silver-palace/settings");
+  await expect(page.getByLabel("Background")).toHaveCount(0);
+  await page.getByLabel("Time zone").selectOption("server");
+  const threshold = page.getByLabel("Send Vitality notification at");
+  await threshold.fill("250");
+  await expect(threshold).toHaveValue("240");
+  await threshold.fill("210");
+  await page.getByRole("group", { name: "Vitality calculator buttons" }).getByTitle("Subtract 20 Vitality").click();
+  await page.getByRole("link", { name: "Silver Palace Schedule" }).click();
+  await expect(page).toHaveURL("/silver-palace/home");
+  await page.reload();
+  await expect(vitalityInput(page)).toHaveValue("50");
+  await expect(page.getByText("Server time", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Europe server" })).toBeVisible();
+  await expect(page.getByText(/^210 in 16h /)).toBeVisible();
+  await expect(page.getByTitle("Subtract 20 Vitality")).toHaveCount(0);
+  await page.getByRole("link", { name: "Genshin Impact" }).click();
+  await expect(page).toHaveURL("/genshin/home");
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(23, 25, 35)");
+  await expect(page.getByText("Local time", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "America server" })).toBeVisible();
+  await expect(resinInput(page)).toHaveValue("87");
+  await expect(page.getByTitle("Subtract 20 resin")).toHaveCount(1);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByLabel("Send resin notification at")).toHaveValue("200");
+  await expect(page.getByLabel("Background")).toHaveValue("paimon");
+});
+
+test("keeps the Silver Palace destination when continuing without signing in", async ({ page }) => {
+  const api = new FakeApi(page);
+  await api.install();
+  await page.goto("/silver-palace/home");
+  await page.getByRole("button", { name: "Continue without signing in" }).click();
+  await expect(page).toHaveURL("/silver-palace/home");
+  await expect(vitalityInput(page)).toHaveValue("0");
+});
+
+test("queues both Discord reminders across a game switch and cancels only Vitality", async ({ page }) => {
+  const api = await signIn(page, { resin: { value: 100, time: Now }, vitality: { value: 70, time: Now } });
+  await page.goto("/genshin/home");
+  await resinInput(page).fill("150");
+  await page.getByRole("link", { name: "Silver Palace" }).click();
+  await vitalityInput(page).fill("110");
+  await expect.poll(() => api.find("PUT", "/notifications/vitality").length).toBe(1);
+  expect(api.find("PUT", "/notifications/resin")[0].postDataJSON()).toMatchObject({
+    time: Now + 50 * 8 * 60000,
+    url: "http://localhost:4174/genshin/home",
+  });
+  expect(api.find("PUT", "/notifications/vitality")[0].postDataJSON()).toMatchObject({
+    key: "vitality",
+    time: Now + 130 * 6 * 60000,
+    title: "Silver Palace · Vitality recharged",
+    description: "Your Vitality is full.",
+    icon: "http://localhost:4174/vitality.png",
+    url: "http://localhost:4174/silver-palace/home",
+  });
+  expect(api.find("PATCH", "/sync").flatMap((r) => r.postDataJSON().patch)).toContainEqual({
+    op: "replace",
+    path: "/vitality/value",
+    value: 110,
+  });
+  await page.getByRole("link", { name: "Settings" }).click();
+  const mark = page.getByLabel("Send Vitality notification at");
+  await mark.fill("120");
+  await expect.poll(() => api.find("PUT", "/notifications/vitality").length).toBe(2);
+  expect(api.find("PUT", "/notifications/vitality")[1].postDataJSON()).toMatchObject({
+    time: Now + 10 * 6 * 60000,
+    description: "You have 120 Vitality right now!",
+  });
+  await mark.fill("90");
+  await expect.poll(() => api.find("DELETE", "/notifications/vitality").length).toBe(1);
+  expect(api.find("DELETE", "/notifications/resin")).toHaveLength(0);
+  expect(api.find("PUT", "/notifications/resin")).toHaveLength(1);
+});
+
+test("Silver Palace works on a phone with a translated calculator and shortcuts", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await useLocally(page, {
+    language: "ja",
+    vitality: { value: 220, time: Now },
+    hiddenWidgets: { resin: true, vitality: true },
+  });
+  await page.goto("/silver-palace/home");
+  const input = page.getByRole("spinbutton", { name: "スタミナ" });
+  await expect(input).toHaveValue("220");
+  await expect(page.getByRole("link", { name: "Genshin Impact" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.keyboard.press("Shift+Digit2");
+  await expect(input).toHaveValue("240");
+  await expect(page.getByText("スタミナが満タンです。")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "スタミナ計算機" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "スタミナ計算機" })).toHaveCount(0);
+  await page.keyboard.press("Digit2");
+  await expect(input).toHaveValue("220");
 });

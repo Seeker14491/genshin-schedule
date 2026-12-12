@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { getGame, timeSettings } from "#lib/game.ts";
   import { ClockIcon } from "@lucide/svelte";
-  import { getResinAt, roundResin } from "#lib/db/resin.ts";
   import { ServerList } from "#lib/utils/config.ts";
   import { splitMessage } from "#lib/utils/message.ts";
   import {
@@ -10,7 +10,6 @@
     getEstimate,
     getServerResetTime,
     getServerTime,
-    ServerTimeZones,
   } from "#lib/utils/time.ts";
   import { config } from "#lib/session.svelte.ts";
   import { clock } from "#lib/clock.svelte.ts";
@@ -18,15 +17,17 @@
   import { m } from "#lib/paraglide/messages.js";
   import Tooltip from "../ui/Tooltip.svelte";
 
+  const game = getGame();
+
   const serverNames = $derived({
-    America: m.server_america(),
+    America: game.id === "genshin" ? m.server_america() : m.server_americas(),
     Europe: m.server_europe(),
     Asia: m.server_asia(),
-    "TW, HK, MO": m.server_tw_hk_mo(),
+    "TW, HK, MO": game.id === "genshin" ? m.server_tw_hk_mo() : m.server_hk_mo_tw(),
   });
 
   const timeParts = $derived(
-    formatClockTimeParts(getDisplayTime(clock.now, config), {
+    formatClockTimeParts(getDisplayTime(clock.now, timeSettings(game, config), game.zones), {
       locale: locale.current,
       hour12: locale.hour12,
       seconds: true,
@@ -34,10 +35,10 @@
   );
 
   // daily reset is always on the server's time, whichever time is shown. The duration matches the clock, like estimates
-  const serverTime = $derived(getServerTime(clock.now, config.server));
-  const resetTime = $derived(getServerResetTime(serverTime));
+  const serverTime = $derived(getServerTime(clock.now, config[game.server], game.zones));
+  const resetTime = $derived(getServerResetTime(serverTime, game.resetHour));
   const resetDue = $derived(getEstimate(serverTime, resetTime.toMillis()).duration);
-  const resetResin = $derived(roundResin(getResinAt(config.resin, resetTime.toMillis())));
+  const resetEnergy = $derived(game.energy.round(game.energy.at(config[game.key], resetTime.toMillis())));
 
   // the current server day, which starts at reset rather than at midnight
   const weekday = $derived(resetTime.minus({ days: 1 }).setLocale(locale.current).toFormat("cccc"));
@@ -46,10 +47,10 @@
   const resetMessage = $derived(
     splitMessage(
       (values) =>
-        m.server_reset({
+        game.reset({
           weekday,
           duration: formatShortDuration(locale.current, resetDue, ["hour", "minute"]),
-          value: resetResin,
+          value: resetEnergy,
           ...values,
         }),
       ["server"],
@@ -62,7 +63,7 @@
   <dt class="flex items-center gap-1.5 text-style-sm text-fg-muted">
     <div class="flex items-center justify-center gap-2 text-md">
       <ClockIcon size="1em" />
-      <div>{config.timeZone === "local" ? m.local_time() : m.time_in_teyvat()}</div>
+      <div>{config[game.timeZone] === "local" ? m.local_time() : game.serverTime()}</div>
     </div>
   </dt>
 
@@ -96,15 +97,16 @@
       {:else}
         <Tooltip closeOnClick={false}>
           {#snippet content()}
-            {m.switch_server()} (<code>{ServerTimeZones[config.server]}</code>)
+            {m.switch_server()} (<code>{game.zones[config[game.server]]}</code>)
           {/snippet}
 
           <button
             type="button"
             class="link font-bold"
-            onclick={() => (config.server = ServerList[(ServerList.indexOf(config.server) + 1) % ServerList.length])}
+            onclick={() =>
+              (config[game.server] = ServerList[(ServerList.indexOf(config[game.server]) + 1) % ServerList.length])}
           >
-            {m.server_label({ server: serverNames[config.server] })}
+            {m.server_label({ server: serverNames[config[game.server]] })}
           </button>
         </Tooltip>
       {/if}

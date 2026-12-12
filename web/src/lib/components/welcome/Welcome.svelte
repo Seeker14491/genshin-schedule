@@ -10,6 +10,7 @@
   const RepositoryUrl = "https://github.com/Seeker14491/genshin-schedule";
 
   let signIn: HTMLDivElement;
+  let { destination }: { destination: string } = $props();
 </script>
 
 <!-- landing page for visitors who haven't signed in -->
@@ -57,6 +58,6 @@
       <div>{m.sign_in_description()}</div>
     </div>
 
-    <SignIn />
+    <SignIn {destination} />
   </div>
 </div>

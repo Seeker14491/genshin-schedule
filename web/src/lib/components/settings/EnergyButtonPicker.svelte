@@ -1,26 +1,28 @@
 <script lang="ts">
-  import { formatResinButton, ResinButtonValues, sortResinButtons } from "#lib/db/resin.ts";
+  import { getGame, buttonTitle } from "#lib/game.ts";
+  import { formatEnergyButton, EnergyButtonValues, sortEnergyButtons } from "#lib/db/energy.ts";
   import { config } from "#lib/session.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
 
-  const selected = $derived(new Set(config.resinCalcButtons));
+  const game = getGame();
+
+  const selected = $derived(new Set(config[game.buttons]));
 
   // earlier versions of the site allowed other values. They're shown after the others, and disappear when turned off
   const others = $derived(
-    sortResinButtons(config.resinCalcButtons.filter((value) => !ResinButtonValues.includes(value))),
+    sortEnergyButtons(config[game.buttons].filter((value) => !EnergyButtonValues.includes(value))),
   );
 
   // saved from lowest to highest, the order they're shown in
   function toggle(value: number) {
-    config.resinCalcButtons = sortResinButtons(
-      selected.has(value) ? config.resinCalcButtons.filter((v) => v !== value) : [...config.resinCalcButtons, value],
+    config[game.buttons] = sortEnergyButtons(
+      selected.has(value) ? config[game.buttons].filter((v) => v !== value) : [...config[game.buttons], value],
     );
   }
 </script>
 
-<!-- toggles for the resin calculator buttons. With 9 columns, subtracting and adding are a row each -->
+<!-- toggles for the energy calculator buttons. With 9 columns, subtracting and adding are a row each -->
 <div class="grid max-w-xs grid-cols-9 gap-1">
-  {#each [...ResinButtonValues, ...others] as value (value)}
+  {#each [...EnergyButtonValues, ...others] as value (value)}
     <button
       type="button"
       class={[
@@ -30,10 +32,10 @@
           : "border-border text-fg-muted hover:bg-gray-subtle",
       ]}
       aria-pressed={selected.has(value)}
-      title={value > 0 ? m.add_resin({ amount: value }) : m.subtract_resin({ amount: Math.abs(value) })}
+      title={buttonTitle(game, value)}
       onclick={() => toggle(value)}
     >
-      {formatResinButton(value)}
+      {formatEnergyButton(value)}
     </button>
   {/each}
 </div>

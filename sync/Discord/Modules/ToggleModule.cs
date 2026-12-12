@@ -32,7 +32,7 @@ public partial class ToggleModule(AuthHelper auth, SyncDbContext db) : ModuleBas
             }
         }
 
-        await ReplyAsync("Token is invalid. Please refer to <https://genshin.seekr.pw/home/notifications> for help!");
+        await ReplyAsync("Token is invalid. See <https://genshin.seekr.pw/genshin/home/notifications> or <https://genshin.seekr.pw/silver-palace/home/notifications> for help!");
     }
 
     [Command("disable")]
@@ -51,7 +51,7 @@ public partial class ToggleModule(AuthHelper auth, SyncDbContext db) : ModuleBas
             await db.SaveChangesAsync();
 
             await Context.Message.AddReactionAsync(new Emoji("✅"));
-            await ReplyAsync("Success. Paimon won't send you notifications anymore :(");
+            await ReplyAsync("Notifications disabled for both Genshin Impact and Silver Palace.");
         }
     }
 }

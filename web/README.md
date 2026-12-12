@@ -69,11 +69,23 @@ Compile-time variables (they are embedded into the build, so changing them requi
 - [src/lib/assets](src/lib/assets) Images and fonts.
 - [scripts](scripts) The fake API, the glossary download, and the screenshot comparison.
 
+## Game pages
+
+The trackers live at `/genshin/home` and `/silver-palace/home`. Each game has its own `/settings` and `/home/notifications` under the same prefix. Unprefixed bookmarks redirect to Genshin.
+
+Both games share the account, language, theme, and Discord connection. The server, clock preference, counter, buttons, and reminder threshold have separate sync keys. [game.ts](src/lib/game.ts) maps each tracker to these keys and its translated labels. Discord reminders use the existing `resin` key and a separate `vitality` key.
+
 ## Updating for new game versions
 
-- Resin cap, maximum and recharge rate: [src/lib/db/resin.ts](src/lib/db/resin.ts)
+- Resin and Vitality caps, maximums and recharge rates: [src/lib/db/energy.ts](src/lib/db/energy.ts)
 - Realm currency caps and rates: [src/lib/db/realms.ts](src/lib/db/realms.ts)
 - Server time zones and reset time: [src/lib/utils/time.ts](src/lib/utils/time.ts)
+
+### Silver Palace launch checks
+
+Verify the provisional [Vitality estimates](https://silverpalacecalc.com/guides/vitality-and-free-time-guide/) of 240 points and six minutes per point. Manual entry currently stops at 240 too. Check whether items can raise Vitality above that limit.
+
+The [launch FAQ](https://dotgg.gg/silver-palace/silver-palace-global-launch-faqs/) lists four servers. The [community reset timer](https://gachakits.com/silverpalace/pull-calculator) suggests a 04:00 daily reset at UTC−5 for the Americas, UTC+1 for Europe and UTC+8 for Asia. We assume UTC+8 for HK, MO, TW. Check all four offsets and the reset hour in-game.
 
 ## Comparing screenshots
 

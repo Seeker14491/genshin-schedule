@@ -11,7 +11,6 @@ import BackgroundZhongli from "./game/BackgroundZhongli.webp";
 
 export { default as PaimonIcon } from "./PaimonIcon.webp";
 export { default as RealmCurrencyIcon } from "./game/Realm Currency.webp";
-export { default as ResinIcon } from "./game/Resin.webp";
 
 export const BackgroundImages: Record<Background, string> = {
   paimon: BackgroundPaimon,

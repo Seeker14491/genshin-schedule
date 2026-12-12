@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A simple app for keeping track of your resin in Genshin Impact." />
+    <meta name="description" content="Track Resin in Genshin Impact and Vitality in Silver Palace." />
     <meta name="theme-color" content="#2e313d" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,6 +33,7 @@
             ? "dark"
             : "light";
         document.documentElement.classList.add(mode);
+        if (location.pathname.startsWith("/silver-palace/")) document.documentElement.classList.add("silver-palace");
         document.documentElement.style.colorScheme = mode;
       }
     </script>
@@ -40,7 +41,11 @@
     <style>
       /* the background is set here too, since the stylesheet only arrives with the app's scripts */
       html.dark {
-        background-color: #171923;
+        background-color: var(--color-bg, #171923);
+      }
+
+      html.dark.silver-palace {
+        background-color: var(--color-bg, #101f27);
       }
 
       /* shown until the app has loaded, including the user's data (see src/routes/+layout.svelte) */

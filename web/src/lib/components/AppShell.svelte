@@ -1,18 +1,25 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
+  import { type Game, games, setGame } from "#lib/game.ts";
   import Header from "./Header.svelte";
   import Footer from "./Footer.svelte";
   import Background from "./Background.svelte";
   import ShortcutHelp from "./ShortcutHelp.svelte";
 
-  let { header = true, children }: { header?: boolean; children: Snippet } = $props();
+  let {
+    header = true,
+    game = games.genshin,
+    children,
+  }: { header?: boolean; game?: Game; children: Snippet } = $props();
+  // The layout creates a new shell when the game changes.
+  setGame(untrack(() => game));
 
   let shortcuts = $state(false);
 </script>
 
 <!-- page layout with header, footer and background -->
 <ShortcutHelp bind:open={shortcuts} />
-<Background />
+{#if game.id === "genshin"}<Background />{/if}
 
 <div class="mx-auto flex min-h-screen max-w-[1200px] flex-col">
   {#if header}

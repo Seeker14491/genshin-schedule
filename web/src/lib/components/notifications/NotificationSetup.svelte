@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getGame } from "#lib/game.ts";
   import { BellIcon, CheckIcon, CopyIcon, LinkIcon } from "@lucide/svelte";
   import { isAuthenticated } from "#lib/utils/api.ts";
   import { getAuthToken } from "#lib/utils/auth.ts";
@@ -11,6 +12,8 @@
   import Panel from "../Panel.svelte";
   import Button from "../ui/Button.svelte";
   import { inputClass } from "../ui/input.ts";
+
+  const game = getGame();
 
   const DiscordBotInvite =
     "https://discord.com/oauth2/authorize?client_id=786827003164098610&scope=bot&permissions=379968";
@@ -46,9 +49,10 @@
 
   <div class="flex flex-col items-start gap-4">
     <div>
-      {#each splitMessage(m.notifications_intro, ["settings"]) as part, i (i)}
-        {#if "text" in part}{part.text}{:else}<a href="/settings" class="link [--link-color:var(--color-link-blue)]"
-            >{m.settings()}</a
+      {#each splitMessage(game.intro, ["settings"]) as part, i (i)}
+        {#if "text" in part}{part.text}{:else}<a
+            href="/{game.id}/settings"
+            class="link [--link-color:var(--color-link-blue)]">{m.settings()}</a
           >{/if}
       {/each}
     </div>

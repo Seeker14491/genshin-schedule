@@ -1,30 +1,32 @@
-import { ResinCap } from "#lib/db/resin.ts";
+import { type Counter, Resin, Vitality } from "#lib/db/energy.ts";
 import type { Language } from "#lib/languages.ts";
+
+export type Server = "America" | "Europe" | "Asia" | "TW, HK, MO";
+type TimeZone = "local" | "server";
 
 export type Config = {
   /** A language code, or "default" to use the browser's language. Unknown codes are treated as "default". */
   language: Language | "default";
-  server: "America" | "Europe" | "Asia" | "TW, HK, MO";
+  server: Server;
   /** Whether times are shown in the browser's time zone or the server's. */
-  timeZone: "local" | "server";
+  timeZone: TimeZone;
   theme: "system" | "light" | "dark";
   background: Background | "none";
   hiddenWidgets: {
     [key in "resin" | "realm"]?: boolean;
   };
-  resin: {
-    value: number;
-    time: number;
-  };
+  resin: Counter;
   /** Resin at which a notification is sent, a whole number from 1 to the cap. */
   resinNotifyMark: number;
   realmEnergy: number;
   realmRank: number;
-  realmCurrency: {
-    value: number;
-    time: number;
-  };
+  realmCurrency: Counter;
   resinCalcButtons: number[];
+  silverPalaceServer: Server;
+  silverPalaceTimeZone: TimeZone;
+  vitality: Counter;
+  vitalityNotifyMark: number;
+  vitalityCalcButtons: number[];
 };
 
 export const Backgrounds = [
@@ -43,7 +45,7 @@ export type Background = (typeof Backgrounds)[number];
 
 export const ServerList: Config["server"][] = ["America", "Europe", "Asia", "TW, HK, MO"];
 
-/** Creates the default config. `now` is the time new resin and realm currency counters start from. */
+/** Creates the default config. `now` is the time new counters start from. */
 export function getDefaultConfig(now: number): Config {
   return {
     language: "default",
@@ -56,7 +58,7 @@ export function getDefaultConfig(now: number): Config {
       value: 0,
       time: now,
     },
-    resinNotifyMark: ResinCap,
+    resinNotifyMark: Resin.cap,
     realmEnergy: 0,
     realmRank: 1,
     realmCurrency: {
@@ -64,6 +66,11 @@ export function getDefaultConfig(now: number): Config {
       time: now,
     },
     resinCalcButtons: [-60, -40, -30, -20, -10, 60],
+    silverPalaceServer: "America",
+    silverPalaceTimeZone: "local",
+    vitality: { value: 0, time: now },
+    vitalityNotifyMark: Vitality.cap,
+    vitalityCalcButtons: [-60, -40, -30, -20, 60],
   };
 }
 
@@ -102,7 +109,7 @@ export type SetConfig<T> = T | ((previous: T) => T);
  * They are kept as is, so that they are never deleted from the user's data.
  */
 export class ConfigStore {
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Set<(previous: Config) => void>();
 
   constructor(private value: Config) {}
 
@@ -112,12 +119,13 @@ export class ConfigStore {
     const value = typeof action === "function" ? action(this.value) : action;
 
     if (value !== this.value) {
+      const previous = this.value;
       this.value = value;
-      this.listeners.forEach((listener) => listener());
+      this.listeners.forEach((listener) => listener(previous));
     }
   };
 
-  subscribe = (listener: () => void) => {
+  subscribe = (listener: (previous: Config) => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
@@ -158,13 +166,12 @@ export function writeLocalConfig(storage: Storage, config: Config, defaults: Con
 
 const isNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
 const isTimedValue = (value: unknown) =>
-  !!value &&
-  typeof value === "object" &&
-  isNumber((value as Config["resin"]).value) &&
-  isNumber((value as Config["resin"]).time);
+  !!value && typeof value === "object" && isNumber((value as Counter).value) && isNumber((value as Counter).time);
 const isOneOf = (values: readonly unknown[]) => (value: unknown) => values.includes(value);
 const isIntegerIn = (min: number, max: number) => (value: unknown) =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+const isButtonList = (value: unknown) => Array.isArray(value) && value.every(isNumber);
 
 const validators: Record<keyof Config, (value: unknown) => boolean> = {
   // unknown languages are allowed, since they're treated as "default"
@@ -179,11 +186,16 @@ const validators: Record<keyof Config, (value: unknown) => boolean> = {
     !Array.isArray(value) &&
     Object.values(value).every((hidden) => typeof hidden === "boolean"),
   resin: isTimedValue,
-  resinNotifyMark: isIntegerIn(1, ResinCap),
+  resinNotifyMark: isIntegerIn(1, Resin.cap),
   realmEnergy: isNumber,
   realmRank: isNumber,
   realmCurrency: isTimedValue,
-  resinCalcButtons: (value) => Array.isArray(value) && value.every(isNumber),
+  resinCalcButtons: isButtonList,
+  silverPalaceServer: isOneOf(ServerList),
+  silverPalaceTimeZone: isOneOf(["local", "server"]),
+  vitality: isTimedValue,
+  vitalityNotifyMark: isIntegerIn(1, Vitality.cap),
+  vitalityCalcButtons: isButtonList,
 };
 
 export type ConfigValidation =

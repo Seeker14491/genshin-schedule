@@ -76,6 +76,19 @@ export function getDefaultConfig(now: number): Config {
 
 export const ConfigKeys = Object.keys(getDefaultConfig(0)) as (keyof Config)[];
 
+/** Local defaults aren't saved with the other settings, but their recharge clock must survive reloads. */
+export function getLocalCounterStart(storage: Storage, now: number): number {
+  const key = "counterStart";
+  try {
+    const start = Number(storage.getItem(key));
+    if (Number.isSafeInteger(start) && start > 0) return start;
+    storage.setItem(key, String(now));
+  } catch {
+    // Storage may be unavailable. The counters can still run for this session.
+  }
+  return now;
+}
+
 // the default resin buttons before -60 and +60 replaced +10
 const OldDefaultResinButtons = [-40, -30, -20, -10, 10];
 

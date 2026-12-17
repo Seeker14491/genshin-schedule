@@ -1,4 +1,5 @@
 import type { Page, Request } from "@playwright/test";
+import { applyPatch } from "rfc6902";
 
 export const ApiUrl = "http://api.test/api/v1";
 
@@ -6,6 +7,7 @@ export const ApiUrl = "http://api.test/api/v1";
 export class FakeApi {
   data: Record<string, unknown> = {};
   token = "sync-0";
+  accountCreatedAt?: number;
   requests: Request[] = [];
   user = { username: "traveler", discordUserId: null };
 
@@ -40,13 +42,14 @@ export class FakeApi {
 
       switch (`${request.method()} ${path}`) {
         case "GET /sync":
-          return json(200, { token: this.token, data: this.data });
+          return json(200, { token: this.token, data: this.data, accountCreatedAt: this.accountCreatedAt });
 
         case "PATCH /sync":
           if (body.token !== this.token) {
-            return json(400, { token: this.token, data: this.data });
+            return json(400, { token: this.token, data: this.data, accountCreatedAt: this.accountCreatedAt });
           }
 
+          applyPatch(this.data, body.patch);
           this.token = `sync-${this.requests.length}`;
           return json(200, { token: this.token });
 

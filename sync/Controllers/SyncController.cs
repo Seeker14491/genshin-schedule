@@ -34,7 +34,7 @@ public class SyncController(SyncDbContext db, ILogger<SyncController> logger) : 
 
             _actions.WithLabels("get").Inc();
 
-            return Ok(WebData.FromDbModel(user.WebData));
+            return Ok(WebData.FromDbModel(user.WebData, user.CreatedTime));
         }
         catch (Exception e)
         {
@@ -63,7 +63,7 @@ public class SyncController(SyncDbContext db, ILogger<SyncController> logger) : 
             var data = user.WebData;
 
             if (data.Token != request.Token || request.Patch == null)
-                return BadRequest(WebData.FromDbModel(data));
+                return BadRequest(WebData.FromDbModel(data, user.CreatedTime));
 
             try
             {
@@ -75,7 +75,7 @@ public class SyncController(SyncDbContext db, ILogger<SyncController> logger) : 
             }
             catch
             {
-                return BadRequest(WebData.FromDbModel(data));
+                return BadRequest(WebData.FromDbModel(data, user.CreatedTime));
             }
 
             data.Token = Guid.NewGuid();

@@ -8,6 +8,7 @@ const port = Number(process.argv[2] || process.env.PORT || 5555);
 
 let user = { username: "traveler", discordUserId: "123456789012345678" };
 let data = {};
+let accountCreatedAt;
 let version = 0;
 
 const token = () => `fake-token-${version}`;
@@ -79,10 +80,11 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { token: token(), user });
 
     case "GET /sync":
-      return send(res, 200, { token: token(), data });
+      accountCreatedAt ??= Date.now();
+      return send(res, 200, { token: token(), data, accountCreatedAt });
 
     case "PATCH /sync":
-      if (body.token !== token()) return send(res, 400, { token: token(), data });
+      if (body.token !== token()) return send(res, 400, { token: token(), data, accountCreatedAt });
       applyPatch(data, body.patch);
       version++;
       return send(res, 200, { token: token() });

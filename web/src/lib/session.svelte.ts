@@ -1,11 +1,12 @@
 import { goto, invalidateAll } from "$app/navigation";
-import { ApiError, isAuthenticated } from "./utils/api";
+import { AnonymousToken, ApiError, isAuthenticated } from "./utils/api";
 import { createApiClient, getAuthToken, setAuthToken } from "./utils/auth";
 import {
   type Config,
   ConfigKeys,
   ConfigStore,
   getDefaultConfig,
+  getLocalCounterStart,
   readLocalConfig,
   type SetConfig,
   withDefaults,
@@ -77,7 +78,6 @@ export async function startSession(fetchFn: typeof fetch) {
 
 async function start(fetchFn: typeof fetch): Promise<void> {
   const token = getAuthToken();
-  const defaults = getDefaultConfig(Date.now());
 
   if (isAuthenticated(token)) {
     let initial;
@@ -102,7 +102,8 @@ async function start(fetchFn: typeof fetch): Promise<void> {
       return start(fetchFn);
     }
 
-    // the server doesn't store defaults until the first change. Keys that aren't part of the config are kept
+    // Until the first edit, every device needs the same starting point for natural recharge.
+    const defaults = getDefaultConfig(initial.accountCreatedAt ?? Date.now());
     const fillDefaults = (data: Partial<Config>) => withDefaults(data, defaults);
 
     session?.stop();
@@ -142,6 +143,10 @@ async function start(fetchFn: typeof fetch): Promise<void> {
 
     // Only local edits should queue reminders. A downloaded counter already has its own reminder.
     const stopSync = configSync.start((before, after) => updateNotifications(current.token, before, after));
+    // Older servers have no account timestamp. Save missing counters once using the normal conflict handling.
+    if (initial.accountCreatedAt === undefined && (!initial.data.resin || !initial.data.vitality)) {
+      void configSync.flush();
+    }
     const stopRefreshing = refreshWhileVisible(() => {
       if (!followOtherTab()) {
         void configSync.refresh();
@@ -156,6 +161,8 @@ async function start(fetchFn: typeof fetch): Promise<void> {
     session = current;
   } else {
     session?.stop();
+    const now = Date.now();
+    const defaults = getDefaultConfig(token === AnonymousToken ? getLocalCounterStart(localStorage, now) : now);
     store.set(readLocalConfig(localStorage, defaults));
 
     // persist local changes, and pick up changes made in other tabs

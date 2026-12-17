@@ -6,6 +6,7 @@ const Now = Date.parse("2026-10-01T14:00:00Z");
 /** Signs in with a fake account whose synced data is `data`. */
 async function signIn(page: Page, data: Record<string, unknown> = {}) {
   const api = new FakeApi(page);
+  api.accountCreatedAt = Now;
   api.data = data;
   await api.install();
   await page.context().addCookies([{ name: "token", value: "auth-token", url: "http://localhost:4174" }]);
@@ -35,6 +36,7 @@ test.beforeEach(async ({ page }) => {
 
 test("signs in and shows the home page", async ({ page }) => {
   const api = new FakeApi(page);
+  api.accountCreatedAt = Now;
   await api.install();
 
   await page.goto("/");
@@ -639,6 +641,38 @@ test("redirects the original pages to Genshin and rejects unknown games", async 
 });
 
 const vitalityInput = (page: Page) => page.getByRole("spinbutton", { name: "Vitality", exact: true });
+
+for (const mode of ["local", "account", "legacy server"] as const) {
+  test(`untouched counters keep recharging across reloads (${mode})`, async ({ page }) => {
+    const api = mode === "local" ? await useLocally(page) : await signIn(page);
+    if (mode === "legacy server") api.accountCreatedAt = undefined;
+    await page.goto("/silver-palace/home");
+    await expect(vitalityInput(page)).toHaveValue("0");
+
+    await page.clock.setFixedTime(Now + 61 * 60000);
+    await expect(vitalityInput(page)).toHaveValue("10");
+    await page.reload();
+    await expect(vitalityInput(page)).toHaveValue("10");
+    await page.goto("/genshin/home");
+    await expect(resinInput(page)).toHaveValue("7");
+    expect(api.find("PATCH", "/sync")).toHaveLength(mode === "legacy server" ? 1 : 0);
+    expect(api.requests.filter((r) => r.url().includes("/notifications/"))).toHaveLength(0);
+  });
+}
+
+test("missing counters use the account age while saved counters keep their own start", async ({ page }) => {
+  const api = await signIn(page, { resin: { value: 42, time: Now - 8 * 60000 } });
+  api.accountCreatedAt = Now - 12 * 3600000;
+  await page.goto("/genshin/home");
+  await expect(resinInput(page)).toHaveValue("43");
+  await page.goto("/silver-palace/home");
+  await expect(vitalityInput(page)).toHaveValue("120");
+  await vitalityInput(page).fill("0");
+  await expect.poll(() => api.data.vitality).toEqual({ value: 0, time: Now });
+  await page.clock.setFixedTime(Now + 6 * 60000);
+  await page.reload();
+  await expect(vitalityInput(page)).toHaveValue("1");
+});
 
 test("switches games and keeps counters, clocks and calculator settings independent", async ({ page }) => {
   await useLocally(page, {

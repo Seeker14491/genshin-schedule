@@ -8,6 +8,8 @@ export type User = {
 
 export type WebData = {
   token: string;
+  /** Unix milliseconds. Older sync servers omit this. */
+  accountCreatedAt?: number;
   data: Partial<Config>;
 };
 

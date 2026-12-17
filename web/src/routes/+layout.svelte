@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { onMount, type Snippet } from "svelte";
   import { dev } from "$app/env";
+  import { games } from "#lib/game.ts";
   import { config } from "#lib/session.svelte.ts";
   import { locale } from "#lib/i18n.svelte.ts";
   import { applyTheme } from "#lib/theme.ts";
@@ -10,10 +11,11 @@
   import Toaster from "#lib/components/ui/Toaster.svelte";
 
   let { children }: { children: Snippet } = $props();
+  const silverPalace = $derived(page.params.game === "silver-palace");
 
   $effect(() => applyTheme(config.theme));
   $effect(() => {
-    document.documentElement.classList.toggle("silver-palace", page.params.game === "silver-palace");
+    document.documentElement.classList.toggle("silver-palace", silverPalace);
   });
 
   $effect(() => {
@@ -36,6 +38,18 @@
     }
   });
 </script>
+
+<svelte:head>
+  {#if silverPalace}
+    <link rel="icon" type="image/png" sizes="192x192" href={games["silver-palace"].icon} />
+    <link rel="apple-touch-icon" sizes="192x192" href={games["silver-palace"].icon} />
+  {:else}
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5" />
+  {/if}
+</svelte:head>
 
 <LoadingBar />
 <Toaster />

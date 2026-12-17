@@ -7,7 +7,10 @@ import {
   getDisplayTime,
   getEstimate,
   getServerResetTime,
+  getServerTime,
   ServerTimeZones,
+  SilverPalaceResetHour,
+  SilverPalaceTimeZones,
 } from "./time";
 
 // implementation before the 2026 rewrite, kept to check that the new one behaves identically
@@ -28,6 +31,21 @@ describe("ServerTimeZones", () => {
       Asia: "UTC+8",
       "TW, HK, MO": "UTC+8",
     });
+  });
+});
+
+describe("Silver Palace daily reset", () => {
+  it.each([
+    ["America", "09:00"],
+    ["Europe", "03:00"],
+    ["Asia", "20:00"],
+    ["TW, HK, MO", "20:00"],
+  ] as const)("rolls over at the expected UTC time for %s", (server, utc) => {
+    const reset = Date.parse(`2026-12-17T${utc}:00Z`);
+    const before = getServerTime(reset - 1, server, SilverPalaceTimeZones);
+    const next = getServerResetTime(before, SilverPalaceResetHour);
+    expect(next.toMillis()).toBe(reset);
+    expect(getServerResetTime(next, SilverPalaceResetHour).toMillis()).toBe(reset + 86400000);
   });
 });
 

@@ -45,11 +45,11 @@
     return `${duration} (${formatClockTime(estimate.time, { locale: locale.current, hour12: locale.hour12 })})`;
   }
 
-  /** When energy will reach every multiple of 20 above the current energy, up to the cap. */
+  /** When energy will cover each additional run, up to the cap. */
   const estimates = $derived.by(() => {
     const result: { duration: string; value: number }[] = [];
 
-    for (let value = 20; value <= game.energy.cap; value += 20) {
+    for (let value = game.estimateStep; value <= game.energy.cap; value += game.estimateStep) {
       if (value > current) {
         result.push({ duration: estimateTime(value), value });
       }

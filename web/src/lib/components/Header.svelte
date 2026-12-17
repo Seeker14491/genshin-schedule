@@ -1,8 +1,8 @@
 <script lang="ts">
   import { games, getGame } from "#lib/game.ts";
   import { page } from "$app/state";
-  import { LandmarkIcon, BellIcon, SettingsIcon } from "@lucide/svelte";
-  import { PaimonIcon } from "#lib/assets/index.ts";
+  import { BellIcon, SettingsIcon } from "@lucide/svelte";
+  import { AlfIcon, PaimonIcon } from "#lib/assets/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Tooltip from "./ui/Tooltip.svelte";
 
@@ -12,11 +12,7 @@
 <nav class="flex flex-wrap items-center gap-2 p-4">
   <a href="/{game.id}/home" class="link shrink-0 font-heading font-bold">
     <span class="flex items-center gap-2">
-      {#if game.id === "genshin"}
-        <img alt="" src={PaimonIcon} class="size-6 rounded-md" />
-      {:else}
-        <LandmarkIcon size={24} strokeWidth={1.5} />
-      {/if}
+      <img alt="" src={game.id === "genshin" ? PaimonIcon : AlfIcon} class="size-6 rounded-md" />
       <span class="text-lg">{game.title()}</span>
     </span>
   </a>

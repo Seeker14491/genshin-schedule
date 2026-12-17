@@ -674,6 +674,30 @@ test("missing counters use the account age while saved counters keep their own s
   await expect(vitalityInput(page)).toHaveValue("1");
 });
 
+test("switches the header portrait and tab icon with the game", async ({ page }) => {
+  await useLocally(page);
+  const portrait = page.locator("nav img");
+  const favicon = page.locator('head link[rel="icon"]');
+  await page.goto("/silver-palace/home");
+  const vitalityIcon = await page.getByRole("img", { name: "Vitality" }).evaluate((img: HTMLImageElement) => img.src);
+  await expect(portrait).toHaveAttribute("src", /AlfIcon/);
+  await expect.poll(() => portrait.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(favicon).toHaveJSProperty("href", vitalityIcon);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL("/silver-palace/settings");
+  await expect(favicon).toHaveJSProperty("href", vitalityIcon);
+  await page.getByRole("link", { name: "Silver Palace Schedule" }).click();
+  await page.getByRole("link", { name: "Genshin Impact" }).click();
+  await expect(portrait).toHaveAttribute("src", /PaimonIcon/);
+  await expect(favicon).toHaveCount(2);
+  await expect(favicon.first()).toHaveJSProperty("href", new URL("/favicon-32x32.png", page.url()).href);
+  await expect(favicon.last()).toHaveJSProperty("href", new URL("/favicon-16x16.png", page.url()).href);
+  await page.getByRole("link", { name: "Silver Palace" }).click();
+  await page.getByRole("link", { name: "Notifications" }).click();
+  await expect(page).toHaveURL("/silver-palace/home/notifications");
+  await expect(favicon).toHaveJSProperty("href", vitalityIcon);
+});
+
 test("switches games and keeps counters, clocks and calculator settings independent", async ({ page }) => {
   await useLocally(page, {
     theme: "dark",
@@ -690,7 +714,8 @@ test("switches games and keeps counters, clocks and calculator settings independ
   await expect(page.getByText(/Realm Currency/)).toHaveCount(0);
   await expect(page.getByRole("img", { name: "Vitality" })).toHaveAttribute("src", "/vitality.png");
   await expect(vitalityInput(page)).toHaveValue("70");
-  await expect(page.getByText(/^80 in 1h /)).toBeVisible();
+  await expect(page.getByText(/^90 in 2h /)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^[+-]\d+$/ })).toHaveText(["-60", "-30", "+60"]);
   await expect(page.getByText(/^240 in 17h /)).toBeVisible();
   await page.getByRole("button", { name: "Americas server" }).click();
   await expect(page.getByText("Europe server: Thursday, 13h until reset (200 Vitality)")).toBeVisible();
@@ -705,16 +730,16 @@ test("switches games and keeps counters, clocks and calculator settings independ
   const threshold = page.getByLabel("Send Vitality notification at");
   await threshold.fill("250");
   await expect(threshold).toHaveValue("240");
-  await threshold.fill("210");
-  await page.getByRole("group", { name: "Vitality calculator buttons" }).getByTitle("Subtract 20 Vitality").click();
+  await threshold.fill("200");
+  await page.getByRole("group", { name: "Vitality calculator buttons" }).getByTitle("Subtract 30 Vitality").click();
   await page.getByRole("link", { name: "Silver Palace Schedule" }).click();
   await expect(page).toHaveURL("/silver-palace/home");
   await page.reload();
   await expect(vitalityInput(page)).toHaveValue("50");
   await expect(page.getByText("Server time", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Europe server" })).toBeVisible();
-  await expect(page.getByText(/^210 in 16h /)).toBeVisible();
-  await expect(page.getByTitle("Subtract 20 Vitality")).toHaveCount(0);
+  await expect(page.getByText(/^200 in 15h /)).toBeVisible();
+  await expect(page.getByTitle("Subtract 30 Vitality")).toHaveCount(0);
   await page.getByRole("link", { name: "Genshin Impact" }).click();
   await expect(page).toHaveURL("/genshin/home");
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(23, 25, 35)");

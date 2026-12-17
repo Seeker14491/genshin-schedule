@@ -9,7 +9,7 @@ export const ServerTimeZones: Record<Server, string> = {
   "TW, HK, MO": "UTC+8",
 };
 
-// Provisional fixed offsets and reset for Silver Palace, to recheck at launch.
+// Silver Palace resets at 04:00 server time. Regional offsets come from launch guides (see web/README.md).
 export const SilverPalaceTimeZones: Record<Server, string> = {
   America: "UTC-5",
   Europe: "UTC+1",

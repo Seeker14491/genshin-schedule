@@ -178,6 +178,14 @@ describe("validateConfigData", () => {
 });
 
 describe("Silver Palace settings", () => {
+  it("updates the pre-launch buttons for Gauntlets, Case Reviews and Stabilisers, preserving custom sets", () => {
+    expect(defaults.vitalityCalcButtons).toEqual([-60, -30, 60]);
+    const old = { vitalityCalcButtons: [-60, -40, -30, -20, 60] };
+    expect(withDefaults(old, defaults).vitalityCalcButtons).toEqual(defaults.vitalityCalcButtons);
+    const custom = { vitalityCalcButtons: [-60, -40, -30, -10, 60] };
+    expect(withDefaults(custom, defaults)).toMatchObject(custom);
+  });
+
   it("adds defaults to a Genshin backup without changing existing data", () => {
     const data = { resin: { value: 180, time: 100 }, resinNotifyMark: 150, legacy: 1 };
     expect(withDefaults(data, defaults)).toMatchObject({

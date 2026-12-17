@@ -29,7 +29,7 @@ function energy(cap: number, minutes: number, max = cap) {
 }
 
 export const Resin = energy(200, 8, 2000);
-// Silver Palace beta estimates. No separate over-cap limit confirmed yet.
+// Silver Palace 1.0. Manual entry uses the natural cap until a separate limit is confirmed.
 export const Vitality = energy(240, 6);
 
 /** Values energy calculator buttons can be chosen from: subtracting or adding 10 to 90 energy, like the keyboard shortcuts. */

@@ -81,11 +81,19 @@ Both games share the account, language, theme, and Discord connection. The serve
 - Realm currency caps and rates: [src/lib/db/realms.ts](src/lib/db/realms.ts)
 - Server time zones and reset time: [src/lib/utils/time.ts](src/lib/utils/time.ts)
 
-### Silver Palace launch checks
+### Silver Palace 1.0 (checked December 17, 2026)
 
-Verify the provisional [Vitality estimates](https://silverpalacecalc.com/guides/vitality-and-free-time-guide/) of 240 points and six minutes per point. Manual entry currently stops at 240 too. Check whether items can raise Vitality above that limit.
+[Vitality](https://www.prydwen.gg/silver-palace/guides/vitality-free-time-guide) recovers by one point every six minutes up to 240, taking 24 hours from empty. A Stabiliser restores 60. Manual entry also stops at 240. A separate limit for refills remains unverified.
 
-The [launch FAQ](https://dotgg.gg/silver-palace/silver-palace-global-launch-faqs/) lists four servers. The [community reset timer](https://gachakits.com/silverpalace/pull-calculator) suggests a 04:00 daily reset at UTC−5 for the Americas, UTC+1 for Europe and UTC+8 for Asia. We assume UTC+8 for HK, MO, TW. Check all four offsets and the reset hour in-game.
+[Most Gauntlets cost 30 and Case Reviews cost 60](https://allthings.how/silver-palace-vitality-guide-what-to-spend-it-on-and-the-daily-routine-agenda/). The calculator shows estimates in steps of 30 and defaults to −60, −30 and +60.
+
+[Elementa's Journal rules](https://silverpalace.elementagames.com/en-us/newsDetail?id=280) specify a daily reset at 04:00 server time. The fixed offsets below follow [This Is Game's regional guide](https://thisisgamesea.com/game/game-tips-guides/silver-palace-daily-mission-guide/) and [Silver Palace Lab's timer](https://silverpalacelab.com/vitality-timer/). Elementa doesn't list the offsets in the reset notice.
+
+| Server              | Offset | Daily reset in UTC     |
+| ------------------- | ------ | ---------------------- |
+| Americas            | UTC−5  | 09:00                  |
+| Europe              | UTC+1  | 03:00                  |
+| Asia and HK, MO, TW | UTC+8  | 20:00 the previous day |
 
 ## Comparing screenshots
 

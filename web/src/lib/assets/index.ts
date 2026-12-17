@@ -9,6 +9,7 @@ import BackgroundTartaglia from "./game/BackgroundTartaglia.webp";
 import BackgroundXiao from "./game/BackgroundXiao.webp";
 import BackgroundZhongli from "./game/BackgroundZhongli.webp";
 
+export { default as AlfIcon } from "./AlfIcon.webp";
 export { default as PaimonIcon } from "./PaimonIcon.webp";
 export { default as RealmCurrencyIcon } from "./game/Realm Currency.webp";
 

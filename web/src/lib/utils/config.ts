@@ -70,7 +70,7 @@ export function getDefaultConfig(now: number): Config {
     silverPalaceTimeZone: "local",
     vitality: { value: 0, time: now },
     vitalityNotifyMark: Vitality.cap,
-    vitalityCalcButtons: [-60, -40, -30, -20, 60],
+    vitalityCalcButtons: [-60, -30, 60],
   };
 }
 
@@ -91,23 +91,27 @@ export function getLocalCounterStart(storage: Storage, now: number): number {
 
 // the default resin buttons before -60 and +60 replaced +10
 const OldDefaultResinButtons = [-40, -30, -20, -10, 10];
+const OldDefaultVitalityButtons = [-60, -40, -30, -20, 60];
+
+function matchesButtons(buttons: number[], previous: number[]) {
+  return (
+    Array.isArray(buttons) && buttons.length === previous.length && buttons.every((value, i) => value === previous[i])
+  );
+}
 
 /**
  * Fills in defaults for keys missing from saved data.
  *
  * Signed-in users' data also has the defaults of when they first changed something, since the first sync saves them.
- * Resin buttons saved as the old default set are replaced with the current one, as they were most likely never changed.
+ * Replace the exact old default button sets and keep custom selections.
  */
 export function withDefaults(data: Partial<Config>, defaults: Config): Config {
   const config = { ...defaults, ...data };
-  const buttons = config.resinCalcButtons;
-
-  if (
-    Array.isArray(buttons) &&
-    buttons.length === OldDefaultResinButtons.length &&
-    buttons.every((value, i) => value === OldDefaultResinButtons[i])
-  ) {
+  if (matchesButtons(config.resinCalcButtons, OldDefaultResinButtons)) {
     config.resinCalcButtons = defaults.resinCalcButtons;
+  }
+  if (matchesButtons(config.vitalityCalcButtons, OldDefaultVitalityButtons)) {
+    config.vitalityCalcButtons = defaults.vitalityCalcButtons;
   }
 
   return config;

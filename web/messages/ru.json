@@ -22,6 +22,7 @@
   "data_invalid_value": "У «{key}» недопустимое значение.",
   "diluc": "Дилюк",
   "disclaimer": "Genshin Schedule не связан с HoYoverse и не одобрен ею.",
+  "enable_discord_notifications": "Включить уведомления в Discord для этой игры",
   "error": "Ошибка",
   "features": "Возможности",
   "genshin_schedule": "Genshin Schedule",

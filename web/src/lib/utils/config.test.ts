@@ -150,6 +150,13 @@ describe("validateConfigData", () => {
     }
   });
 
+  it("accepts only booleans for each game's reminder preference", () => {
+    for (const key of ["resinNotifyEnabled", "vitalityNotifyEnabled"]) {
+      expect(validateConfigData(JSON.stringify({ [key]: false }))).toMatchObject({ valid: true });
+      expect(validateConfigData(JSON.stringify({ [key]: "false" }))).toEqual({ valid: false, reason: "value", key });
+    }
+  });
+
   it("rejects text that isn't a JSON object", () => {
     expect(validateConfigData("{")).toEqual({ valid: false, reason: "json" });
     expect(validateConfigData("[1, 2]")).toEqual({ valid: false, reason: "object" });

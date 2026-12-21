@@ -800,6 +800,59 @@ test("queues both Discord reminders across a game switch and cancels only Vitali
   expect(api.find("PUT", "/notifications/resin")).toHaveLength(1);
 });
 
+test("mutes Vitality independently and resumes reminders at the saved threshold", async ({ page }) => {
+  const api = await signIn(page, {
+    resin: { value: 100, time: Now },
+    vitality: { value: 70, time: Now },
+    vitalityNotifyMark: 125,
+  });
+  const enabled = page.getByRole("checkbox", { name: "Enable Discord notifications for this game" });
+  const threshold = page.getByLabel("Send Vitality notification at");
+  await page.goto("/silver-palace/settings");
+  await expect(enabled).toBeChecked();
+  await enabled.uncheck();
+  await expect(threshold).toBeDisabled();
+  await expect.poll(() => api.find("DELETE", "/notifications/vitality").length).toBe(1);
+  await expect.poll(() => api.data.vitalityNotifyEnabled).toBe(false);
+  expect(api.find("DELETE", "/notifications/resin")).toHaveLength(0);
+
+  await page.goto("/silver-palace/home");
+  await vitalityInput(page).fill("90");
+  await expect(page.getByRole("link", { name: /^125 in / })).toHaveCount(0);
+  await page.getByRole("link", { name: "Genshin Impact" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(enabled).toBeChecked();
+  await page.getByLabel("Send resin notification at").fill("150");
+  await expect.poll(() => api.find("PUT", "/notifications/resin").length).toBe(1);
+  expect(api.find("PUT", "/notifications/vitality")).toHaveLength(0);
+
+  await page.goto("/silver-palace/settings");
+  await expect(enabled).not.toBeChecked();
+  await expect(threshold).toHaveValue("125");
+  await enabled.check();
+  await expect(threshold).toBeEnabled();
+  await expect.poll(() => api.find("PUT", "/notifications/vitality").length).toBe(1);
+  expect(api.find("PUT", "/notifications/vitality")[0].postDataJSON()).toMatchObject({
+    time: Now + 35 * 6 * 60000,
+    description: "You have 125 Vitality right now!",
+  });
+});
+
+test("enabling resin reminders at the threshold doesn't send an immediate ping", async ({ page }) => {
+  const api = await signIn(page, {
+    resin: { value: 160, time: Now },
+    resinNotifyMark: 160,
+    resinNotifyEnabled: false,
+  });
+  await page.goto("/genshin/settings");
+  const enabled = page.getByRole("checkbox", { name: "Enable Discord notifications for this game" });
+  await expect(enabled).not.toBeChecked();
+  await enabled.check();
+  await expect.poll(() => api.data.resinNotifyEnabled).toBe(true);
+  await page.waitForTimeout(1100);
+  expect(api.find("PUT", "/notifications/resin")).toHaveLength(0);
+});
+
 test("Silver Palace works on a phone with a translated calculator and shortcuts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await useLocally(page, {

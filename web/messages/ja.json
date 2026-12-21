@@ -22,6 +22,7 @@
   "data_invalid_value": "「{key}」の値が無効です。",
   "diluc": "ディルック",
   "disclaimer": "Genshin Schedule は HoYoverse とは関係がなく、HoYoverse の承認を受けたものではありません。",
+  "enable_discord_notifications": "このゲームの Discord 通知を有効にする",
   "error": "エラー",
   "features": "機能",
   "genshin_schedule": "Genshin Schedule",

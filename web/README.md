@@ -73,7 +73,7 @@ Compile-time variables (they are embedded into the build, so changing them requi
 
 The trackers live at `/genshin/home` and `/silver-palace/home`. Each game has its own `/settings` and `/home/notifications` under the same prefix. Unprefixed bookmarks redirect to Genshin.
 
-Both games share the account, language, theme, and Discord connection. The server, clock preference, counter, buttons, and reminder threshold have separate sync keys. [game.ts](src/lib/game.ts) maps each tracker to these keys and its translated labels. Discord reminders use the existing `resin` key and a separate `vitality` key.
+Both games share the account, language, theme, and Discord connection. The server, clock preference, counter, buttons, and reminder settings have separate sync keys. [game.ts](src/lib/game.ts) maps each tracker to these keys and its translated labels. Discord reminders default to on for both games. Turning them off in one game's settings cancels only that game's reminder and keeps its threshold for later.
 
 ## Updating for new game versions
 

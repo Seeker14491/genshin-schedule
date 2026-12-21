@@ -22,6 +22,7 @@
   "data_invalid_value": "「{key}」的值無效。",
   "diluc": "迪盧克",
   "disclaimer": "Genshin Schedule 與 HoYoverse 無關，也未獲得 HoYoverse 的認可。",
+  "enable_discord_notifications": "啟用此遊戲的 Discord 通知",
   "error": "錯誤",
   "features": "功能",
   "genshin_schedule": "Genshin Schedule",

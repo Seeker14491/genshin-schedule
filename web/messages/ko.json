@@ -22,6 +22,7 @@
   "data_invalid_value": "\"{key}\"의 값이 올바르지 않습니다.",
   "diluc": "다이루크",
   "disclaimer": "Genshin Schedule은 HoYoverse와 관련이 없으며 HoYoverse의 승인을 받지 않았습니다.",
+  "enable_discord_notifications": "이 게임의 Discord 알림 켜기",
   "error": "오류",
   "features": "기능",
   "genshin_schedule": "Genshin Schedule",

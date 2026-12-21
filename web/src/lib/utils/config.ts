@@ -16,6 +16,7 @@ export type Config = {
     [key in "resin" | "realm"]?: boolean;
   };
   resin: Counter;
+  resinNotifyEnabled: boolean;
   /** Resin at which a notification is sent, a whole number from 1 to the cap. */
   resinNotifyMark: number;
   realmEnergy: number;
@@ -25,6 +26,7 @@ export type Config = {
   silverPalaceServer: Server;
   silverPalaceTimeZone: TimeZone;
   vitality: Counter;
+  vitalityNotifyEnabled: boolean;
   vitalityNotifyMark: number;
   vitalityCalcButtons: number[];
 };
@@ -55,6 +57,7 @@ export function getDefaultConfig(now: number): Config {
     background: "paimon",
     hiddenWidgets: { realm: true },
     resin: { value: Resin.cap, time: now },
+    resinNotifyEnabled: true,
     resinNotifyMark: Resin.cap,
     realmEnergy: 0,
     realmRank: 1,
@@ -66,6 +69,7 @@ export function getDefaultConfig(now: number): Config {
     silverPalaceServer: "America",
     silverPalaceTimeZone: "local",
     vitality: { value: Vitality.cap, time: now },
+    vitalityNotifyEnabled: true,
     vitalityNotifyMark: Vitality.cap,
     vitalityCalcButtons: [-60, -30, 60],
   };
@@ -179,6 +183,7 @@ export function writeLocalConfig(storage: Storage, config: Config, defaults: Con
 }
 
 const isNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+const isBoolean = (value: unknown) => typeof value === "boolean";
 const isTimedValue = (value: unknown) =>
   !!value && typeof value === "object" && isNumber((value as Counter).value) && isNumber((value as Counter).time);
 const isOneOf = (values: readonly unknown[]) => (value: unknown) => values.includes(value);
@@ -200,6 +205,7 @@ const validators: Record<keyof Config, (value: unknown) => boolean> = {
     !Array.isArray(value) &&
     Object.values(value).every((hidden) => typeof hidden === "boolean"),
   resin: isTimedValue,
+  resinNotifyEnabled: isBoolean,
   resinNotifyMark: isIntegerIn(1, Resin.cap),
   realmEnergy: isNumber,
   realmRank: isNumber,
@@ -208,6 +214,7 @@ const validators: Record<keyof Config, (value: unknown) => boolean> = {
   silverPalaceServer: isOneOf(ServerList),
   silverPalaceTimeZone: isOneOf(["local", "server"]),
   vitality: isTimedValue,
+  vitalityNotifyEnabled: isBoolean,
   vitalityNotifyMark: isIntegerIn(1, Vitality.cap),
   vitalityCalcButtons: isButtonList,
 };

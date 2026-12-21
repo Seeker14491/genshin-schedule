@@ -22,6 +22,7 @@
   "data_invalid_value": "«{key}» tiene un valor no válido.",
   "diluc": "Diluc",
   "disclaimer": "Genshin Schedule no está afiliado ni respaldado por HoYoverse.",
+  "enable_discord_notifications": "Activar las notificaciones de Discord para este juego",
   "error": "Error",
   "features": "Funciones",
   "genshin_schedule": "Genshin Schedule",

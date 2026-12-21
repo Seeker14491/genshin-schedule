@@ -119,7 +119,7 @@
         </div>
       {/if}
 
-      {#if config[game.mark] !== game.energy.cap && current < config[game.mark]}
+      {#if config[game.notifyEnabled] && config[game.mark] !== game.energy.cap && current < config[game.mark]}
         <div class="flex items-center gap-1 sm:-ms-4">
           <BellIcon size="0.75em" />
 

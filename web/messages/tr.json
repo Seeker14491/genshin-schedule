@@ -22,6 +22,7 @@
   "data_invalid_value": "\"{key}\" geçersiz bir değere sahip.",
   "diluc": "Diluc",
   "disclaimer": "Genshin Schedule'ın HoYoverse ile bir bağlantısı yoktur ve HoYoverse tarafından onaylanmamıştır.",
+  "enable_discord_notifications": "Bu oyun için Discord bildirimlerini etkinleştir",
   "error": "Hata",
   "features": "Özellikler",
   "genshin_schedule": "Genshin Schedule",

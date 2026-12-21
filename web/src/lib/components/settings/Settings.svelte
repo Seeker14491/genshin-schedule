@@ -98,10 +98,20 @@
       <EnergyButtonPicker />
     </Field>
 
+    <label class="flex cursor-pointer items-center gap-2 text-style-sm font-medium">
+      <input
+        type="checkbox"
+        class="size-4 shrink-0 cursor-pointer accent-blue-solid focus-ring"
+        bind:checked={config[game.notifyEnabled]}
+      />
+      {m.enable_discord_notifications()}
+    </label>
+
     <Field id="notification-threshold" icon={BellIcon} label={game.threshold()}>
       <input
         id="notification-threshold"
         type="number"
+        disabled={!config[game.notifyEnabled]}
         class="{inputClass} max-w-xs"
         min="1"
         max={game.energy.cap}

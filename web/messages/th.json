@@ -22,6 +22,7 @@
   "data_invalid_value": "\"{key}\" มีค่าที่ไม่ถูกต้อง",
   "diluc": "Diluc",
   "disclaimer": "Genshin Schedule ไม่มีส่วนเกี่ยวข้องและไม่ได้รับการรับรองจาก HoYoverse",
+  "enable_discord_notifications": "เปิดการแจ้งเตือนผ่าน Discord สำหรับเกมนี้",
   "error": "ข้อผิดพลาด",
   "features": "ฟีเจอร์",
   "genshin_schedule": "Genshin Schedule",

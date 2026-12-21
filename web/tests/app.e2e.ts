@@ -643,30 +643,31 @@ test("redirects the original pages to Genshin and rejects unknown games", async 
 const vitalityInput = (page: Page) => page.getByRole("spinbutton", { name: "Vitality", exact: true });
 
 for (const mode of ["local", "account", "legacy server"] as const) {
-  test(`untouched counters keep recharging across reloads (${mode})`, async ({ page }) => {
+  test(`counters start full and stay full across reloads (${mode})`, async ({ page }) => {
     const api = mode === "local" ? await useLocally(page) : await signIn(page);
     if (mode === "legacy server") api.accountCreatedAt = undefined;
     await page.goto("/silver-palace/home");
-    await expect(vitalityInput(page)).toHaveValue("0");
+    await expect(vitalityInput(page)).toHaveValue("240");
+    await page.goto("/genshin/home");
+    await expect(resinInput(page)).toHaveValue("200");
 
     await page.clock.setFixedTime(Now + 61 * 60000);
-    await expect(vitalityInput(page)).toHaveValue("10");
     await page.reload();
-    await expect(vitalityInput(page)).toHaveValue("10");
-    await page.goto("/genshin/home");
-    await expect(resinInput(page)).toHaveValue("7");
+    await expect(resinInput(page)).toHaveValue("200");
+    await page.goto("/silver-palace/home");
+    await expect(vitalityInput(page)).toHaveValue("240");
     expect(api.find("PATCH", "/sync")).toHaveLength(mode === "legacy server" ? 1 : 0);
     expect(api.requests.filter((r) => r.url().includes("/notifications/"))).toHaveLength(0);
   });
 }
 
-test("missing counters use the account age while saved counters keep their own start", async ({ page }) => {
+test("missing counters start full while saved counters keep recharging from their own start", async ({ page }) => {
   const api = await signIn(page, { resin: { value: 42, time: Now - 8 * 60000 } });
   api.accountCreatedAt = Now - 12 * 3600000;
   await page.goto("/genshin/home");
   await expect(resinInput(page)).toHaveValue("43");
   await page.goto("/silver-palace/home");
-  await expect(vitalityInput(page)).toHaveValue("120");
+  await expect(vitalityInput(page)).toHaveValue("240");
   await vitalityInput(page).fill("0");
   await expect.poll(() => api.data.vitality).toEqual({ value: 0, time: Now });
   await page.clock.setFixedTime(Now + 6 * 60000);
@@ -758,7 +759,7 @@ test("keeps the Silver Palace destination when continuing without signing in", a
   await page.goto("/silver-palace/home");
   await page.getByRole("button", { name: "Continue without signing in" }).click();
   await expect(page).toHaveURL("/silver-palace/home");
-  await expect(vitalityInput(page)).toHaveValue("0");
+  await expect(vitalityInput(page)).toHaveValue("240");
 });
 
 test("queues both Discord reminders across a game switch and cancels only Vitality", async ({ page }) => {

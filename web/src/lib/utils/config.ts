@@ -54,10 +54,7 @@ export function getDefaultConfig(now: number): Config {
     theme: "system",
     background: "paimon",
     hiddenWidgets: { realm: true },
-    resin: {
-      value: 0,
-      time: now,
-    },
+    resin: { value: Resin.cap, time: now },
     resinNotifyMark: Resin.cap,
     realmEnergy: 0,
     realmRank: 1,
@@ -68,7 +65,7 @@ export function getDefaultConfig(now: number): Config {
     resinCalcButtons: [-60, -40, -30, -20, -10, 60],
     silverPalaceServer: "America",
     silverPalaceTimeZone: "local",
-    vitality: { value: 0, time: now },
+    vitality: { value: Vitality.cap, time: now },
     vitalityNotifyMark: Vitality.cap,
     vitalityCalcButtons: [-60, -30, 60],
   };

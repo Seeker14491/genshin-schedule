@@ -190,7 +190,7 @@ describe("Silver Palace settings", () => {
     const data = { resin: { value: 180, time: 100 }, resinNotifyMark: 150, legacy: 1 };
     expect(withDefaults(data, defaults)).toMatchObject({
       ...data,
-      vitality: { value: 0, time: 1000 },
+      vitality: { value: 240, time: 1000 },
       vitalityNotifyMark: 240,
     });
   });

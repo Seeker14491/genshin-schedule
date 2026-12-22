@@ -59,4 +59,4 @@ jobs:
           docker run -d -p 3000:3000 web
           sleep 2
           curl -fsS -o /dev/null http://localhost:3000/home
-          curl -sI http://localhost:3000/home/statistics | grep -i "^location: /home"
+          curl -sI http://localhost:3000/home/statistics | grep -i "^location: /genshin/home"

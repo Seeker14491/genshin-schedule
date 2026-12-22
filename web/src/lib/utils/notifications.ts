@@ -3,26 +3,32 @@ import { createApiClient } from "./auth";
 import { games } from "#lib/game.ts";
 import type { Config } from "./config";
 
-// pending updates per account and notification key; kept outside components so navigating away doesn't cancel them
-const pending: Record<string, ReturnType<typeof setTimeout>> = {};
+// A PUT and DELETE for the same reminder must reach the server in order. While one is in flight,
+// keep only the latest change. Other games and accounts can update independently.
+type Queue = { next?: Notification | null };
+const active = new Map<string, Queue>();
 
-function scheduleUpdate(token: string, key: string, delay: number, notification: Notification | null) {
-  // the notification goes to the account whose data it was made from, even if another tab signs in to another account
+async function scheduleUpdate(token: string, key: string, notification: Notification | null) {
   const id = `${token} ${key}`;
+  const running = active.get(id);
+  if (running) {
+    running.next = notification;
+    return;
+  }
 
-  clearTimeout(pending[id]);
-
-  pending[id] = setTimeout(async () => {
-    delete pending[id];
+  const queue: Queue = { next: notification };
+  active.set(id, queue);
+  while (queue.next !== undefined) {
+    const next = queue.next;
+    queue.next = undefined;
 
     try {
       const client = createApiClient(undefined, token);
-
-      if (notification) {
+      if (next) {
         await client.setNotification({
-          ...notification,
-          url: new URL(notification.url, window.location.href).href,
-          icon: new URL(notification.icon, window.location.href).href,
+          ...next,
+          url: new URL(next.url, window.location.href).href,
+          icon: new URL(next.icon, window.location.href).href,
         });
       } else {
         await client.deleteNotification(key);
@@ -30,7 +36,8 @@ function scheduleUpdate(token: string, key: string, delay: number, notification:
     } catch (e) {
       console.error(e);
     }
-  }, delay);
+  }
+  active.delete(id);
 }
 
 /** Each game has its own queue entry. Restoring a backup can change both at once. */
@@ -39,10 +46,8 @@ export function updateNotifications(token: string | undefined, before: Config, a
 
   for (const game of Object.values(games)) {
     const wasEnabled = before[game.notifyEnabled];
-    // Debounce typing, but apply checkbox changes immediately.
-    const delay = wasEnabled === after[game.notifyEnabled] ? 1000 : 0;
     if (!after[game.notifyEnabled]) {
-      if (wasEnabled) scheduleUpdate(token, game.key, delay, null);
+      if (wasEnabled) void scheduleUpdate(token, game.key, null);
       continue;
     }
 
@@ -55,11 +60,11 @@ export function updateNotifications(token: string | undefined, before: Config, a
     // cancels an outstanding reminder. Time passing on its own must leave it queued.
     const now = Date.now();
     if (time <= now) {
-      if (wasEnabled && previous > now) scheduleUpdate(token, game.key, delay, null);
+      if (wasEnabled && previous > now) void scheduleUpdate(token, game.key, null);
       continue;
     }
 
-    scheduleUpdate(token, game.key, delay, {
+    void scheduleUpdate(token, game.key, {
       key: game.key,
       time,
       icon: game.icon,

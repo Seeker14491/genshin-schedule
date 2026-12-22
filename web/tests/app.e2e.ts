@@ -96,6 +96,40 @@ test("keeps local changes when another device changed other settings", async ({ 
   expect(api.find("PATCH", "/sync")[1].postDataJSON()).toMatchObject({ token: "elsewhere" });
 });
 
+test("schedules a changed threshold against the counter from a sync conflict", async ({ page }) => {
+  const api = await signIn(page);
+  await page.goto("/genshin/settings");
+  const threshold = page.getByLabel("Send resin notification at");
+  await expect(threshold).toHaveValue("200");
+
+  // This page still shows full Resin, but another device has spent 180.
+  api.token = "elsewhere";
+  api.data = { resin: { value: 20, time: Now } };
+  await threshold.fill("150");
+
+  await expect.poll(() => api.find("PUT", "/notifications/resin").length).toBe(1);
+  expect(api.find("PUT", "/notifications/resin")[0].postDataJSON()).toMatchObject({
+    time: Now + 130 * 8 * 60000,
+    description: "You have 150 resin right now!",
+  });
+  expect(api.data.resinNotifyMark).toBe(150);
+});
+
+test("a stale counter edit cannot enable reminders muted on another device", async ({ page }) => {
+  const api = await signIn(page);
+  await page.goto("/genshin/home");
+  await expect(resinInput(page)).toHaveValue("200");
+
+  api.token = "elsewhere";
+  api.data = { resinNotifyEnabled: false };
+  await resinInput(page).fill("20");
+
+  await expect.poll(() => api.data.resin).toEqual({ value: 20, time: Now });
+  expect(api.data.resinNotifyEnabled).toBe(false);
+  await page.waitForTimeout(1200);
+  expect(api.find("PUT", "/notifications/resin")).toHaveLength(0);
+});
+
 test("shows changes made on another device when returning to the page", async ({ page }) => {
   const api = await signIn(page, { theme: "light", resin: { value: 100, time: Now } });
   await page.goto("/genshin/home");
@@ -751,6 +785,16 @@ test("switches games and keeps counters, clocks and calculator settings independ
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Send resin notification at")).toHaveValue("200");
   await expect(page.getByLabel("Background")).toHaveValue("paimon");
+});
+
+test("keeps the five selected Vitality buttons after a reload", async ({ page }) => {
+  await useLocally(page);
+  await page.goto("/silver-palace/settings");
+  const buttons = page.getByRole("group", { name: "Vitality calculator buttons" });
+  await buttons.getByTitle("Subtract 40 Vitality").click();
+  await buttons.getByTitle("Subtract 20 Vitality").click();
+  await page.reload();
+  await expect(buttons.getByRole("button", { pressed: true })).toHaveText(["-60", "-40", "-30", "-20", "+60"]);
 });
 
 test("keeps the Silver Palace destination when continuing without signing in", async ({ page }) => {

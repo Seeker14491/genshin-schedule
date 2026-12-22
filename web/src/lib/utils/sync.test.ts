@@ -62,9 +62,10 @@ function setup(server: FakeServer) {
   const store = new ConfigStore(withDefaults(initial.data));
   const onError = vi.fn();
   const sync = new ConfigSync(store, initial, withDefaults, () => server, onError);
-  const stop = sync.start();
+  const onSaved = vi.fn();
+  const stop = sync.start(onSaved);
 
-  return { store, sync, onError, stop };
+  return { store, sync, onError, onSaved, stop };
 }
 
 describe("ConfigSync", () => {
@@ -172,7 +173,7 @@ describe("ConfigSync", () => {
   it("replaces local changes with the server's data when the server can't apply them", async () => {
     const server = new FakeServer(defaults);
     const patchSync = server.patchSync.bind(server);
-    const { store } = setup(server);
+    const { store, onSaved } = setup(server);
 
     // e.g. a patch the server's JSON Patch implementation rejects
     server.patchSync = async (request) => {
@@ -189,6 +190,7 @@ describe("ConfigSync", () => {
 
     expect(store.get().theme).toBe(defaults.theme);
     expect(server.requests).toHaveLength(1);
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("downloads changes made on another device when refreshed", async () => {
@@ -228,6 +230,22 @@ describe("ConfigSync", () => {
     expect(server.data).toMatchObject({ realmRank: 9, theme: "dark" });
   });
 
+  it("reports only the accepted change when a refresh merges an unsent reminder threshold", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const resin = { value: 20, time: 1000 };
+    server.changeElsewhere([{ op: "replace", path: "/resin", value: resin }]);
+    store.set((c) => ({ ...c, resinNotifyMark: 150 }));
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await sync.refresh();
+
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(
+      { ...defaults, resin },
+      { ...defaults, resin, resinNotifyMark: 150 },
+    );
+  });
+
   it("doesn't send downloaded data back, even when the server doesn't have the defaults", async () => {
     const server = new FakeServer({ theme: "light" });
     const { store, sync } = setup(server);
@@ -252,6 +270,133 @@ describe("ConfigSync", () => {
     await sync.refresh();
 
     expect(server.data.theme).toBe("dark");
+  });
+
+  it("reports a saved mute once when the patch response was lost, ignoring other downloaded changes", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const patchSync = server.patchSync.bind(server);
+    server.patchSync = async (request) => {
+      await patchSync(request);
+      throw new Error("response lost");
+    };
+
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+    expect(server.data.resinNotifyEnabled).toBe(false);
+    expect(onSaved).not.toHaveBeenCalled();
+
+    const vitality = { value: 70, time: 1000 };
+    server.changeElsewhere([{ op: "replace", path: "/vitality", value: vitality }]);
+    await sync.refresh();
+    await sync.flush();
+
+    expect(server.requests).toHaveLength(1);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(
+      { ...defaults, vitality },
+      { ...defaults, vitality, resinNotifyEnabled: false },
+    );
+  });
+
+  it("reports a timed-out mute that commits after the recovery download but before the retry", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const patch = vi.spyOn(server, "patchSync").mockRejectedValueOnce(new Error("timeout"));
+
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+
+    // The recovery GET sees the old token. The original PATCH commits before the client receives that GET.
+    const stale = await server.getSync();
+    await server.patchSync(patch.mock.calls[0][0]);
+    vi.spyOn(server, "getSync").mockResolvedValueOnce(stale);
+    await sync.refresh();
+
+    expect(server.requests).toHaveLength(2);
+    expect(server.data.resinNotifyEnabled).toBe(false);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(defaults, { ...defaults, resinNotifyEnabled: false });
+  });
+
+  it("accepts another device's mute after reconnecting with an undone offline edit", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    server.fail = true;
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+    store.set((c) => ({ ...c, resinNotifyEnabled: true }));
+    await sync.flush();
+
+    server.fail = false;
+    await sync.refresh();
+    server.changeElsewhere([{ op: "replace", path: "/resinNotifyEnabled", value: false }]);
+    await sync.refresh();
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(store.get().resinNotifyEnabled).toBe(false);
+    expect(server.data.resinNotifyEnabled).toBe(false);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(server.requests.map((request) => request.patch)).toEqual([
+      [{ op: "replace", path: "/resinNotifyEnabled", value: false }],
+      [],
+    ]);
+  });
+
+  it("saves newer edits after invalidating a timed-out request without announcing the discarded edit", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const patch = vi.spyOn(server, "patchSync").mockRejectedValueOnce(new Error("timeout"));
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+    const delayed = patch.mock.calls[0][0];
+
+    store.set((c) => ({ ...c, resinNotifyEnabled: true, realmRank: 4 }));
+    await sync.flush();
+
+    expect(server.requests[0]).toEqual({ token: delayed.token, patch: [] });
+    expect(server.requests[1].token).not.toBe(delayed.token);
+    expect((await server.patchSync(delayed)).type).toBe("failure");
+    expect(server.data).toEqual({ ...defaults, realmRank: 4 });
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(defaults, server.data);
+  });
+
+  it("keeps the original timed-out edit when recovery also times out and the original commits late", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const patch = vi.spyOn(server, "patchSync").mockRejectedValueOnce(new Error("timeout"));
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+
+    patch.mockRejectedValueOnce(new Error("second timeout"));
+    store.set((c) => ({ ...c, resinNotifyEnabled: true, realmRank: 4 }));
+    await sync.flush();
+    await server.patchSync(patch.mock.calls[0][0]);
+    await sync.refresh();
+
+    expect(server.data).toMatchObject({ resinNotifyEnabled: true, realmRank: 4 });
+    expect(store.get()).toEqual(server.data);
+    expect(onSaved.mock.calls.map(([before, after]) => [before.resinNotifyEnabled, after.resinNotifyEnabled])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  it("keeps a later toggle back on when the response to muting was lost", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onSaved } = setup(server);
+    const patchSync = server.patchSync.bind(server);
+    server.patchSync = async (request) => {
+      await patchSync(request);
+      throw new Error("response lost");
+    };
+
+    store.set((c) => ({ ...c, resinNotifyEnabled: false }));
+    await sync.flush();
+    server.patchSync = patchSync;
+    store.set((c) => ({ ...c, resinNotifyEnabled: true }));
+    await sync.flush();
+
+    expect(server.data.resinNotifyEnabled).toBe(true);
+    expect(onSaved).toHaveBeenLastCalledWith({ ...defaults, resinNotifyEnabled: false }, defaults);
   });
 
   it("sends changes that failed to send on top of another device's when refreshing succeeds", async () => {
@@ -336,6 +481,25 @@ describe("ConfigSync", () => {
 
     expect(order).toEqual(["patch start", "patch end", "download"]);
     expect(store.get().theme).toBe("dark");
+  });
+
+  it("reports every offline save failure but keeps background refresh failures separate", async () => {
+    const server = new FakeServer(defaults);
+    const { store, sync, onError } = setup(server);
+    server.fail = true;
+
+    store.set((c) => ({ ...c, theme: "dark" }));
+    await vi.advanceTimersByTimeAsync(200);
+    store.set((c) => ({ ...c, realmRank: 3 }));
+    await vi.advanceTimersByTimeAsync(200);
+    await sync.refresh();
+    store.set((c) => ({ ...c, realmRank: 4 }));
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(onError.mock.calls.map(([, operation]) => operation)).toEqual(["send", "send", "refresh", "send"]);
+    server.fail = false;
+    await sync.refresh();
+    expect(server.data).toMatchObject({ theme: "dark", realmRank: 4 });
   });
 
   it("retries unsent changes with the next change after an error", async () => {

@@ -15,6 +15,9 @@ type SyncClient = Pick<ApiClient, "getSync" | "patchSync">;
 export class ConfigSync {
   private token: string;
   private synced: Partial<Config>;
+  // A timed-out patch may commit after a GET returns the old token. Keep it until a new
+  // token or a definitive patch response lets us reconcile the saved settings.
+  private unconfirmed?: Config;
   private timeout?: ReturnType<typeof setTimeout>;
   private running = false;
   private pending = false;
@@ -22,6 +25,7 @@ export class ConfigSync {
   private refreshing = false;
   private updating = false;
   private stopped = false;
+  private onSaved?: (previous: Config, current: Config) => void;
 
   constructor(
     private readonly store: ConfigStore,
@@ -41,8 +45,9 @@ export class ConfigSync {
    * Starts watching the store for changes. Returns a function that stops synchronizing, after which requests that are
    * still underway are ignored, so that they can't change the store of the next session.
    */
-  start(onLocalChange?: (previous: Config, current: Config) => void) {
-    const unsubscribe = this.store.subscribe((previous) => {
+  start(onSaved?: (previous: Config, current: Config) => void) {
+    this.onSaved = onSaved;
+    const unsubscribe = this.store.subscribe(() => {
       // data from the server doesn't need to be sent back
       if (this.updating) {
         return;
@@ -50,7 +55,6 @@ export class ConfigSync {
 
       clearTimeout(this.timeout);
       this.timeout = setTimeout(() => void this.flush(), this.delay);
-      onLocalChange?.(previous, this.store.get());
     });
 
     return () => {
@@ -84,48 +88,44 @@ export class ConfigSync {
 
     try {
       while (!this.stopped && (this.refreshPending || this.pending)) {
-        // downloading first means that changes are sent on top of the latest data
-        if (this.refreshPending) {
-          this.refreshPending = false;
-          this.refreshing = true;
+        const saving = this.pending;
+        this.pending = false;
 
-          try {
-            await this.pull();
-          } finally {
-            this.refreshing = false;
-          }
-        } else {
-          this.pending = false;
-          await this.push();
+        // Check for a lost response before retrying, even if the user has since reverted the edit.
+        // When this download is part of a save, a failure must be shown to the user.
+        if (this.refreshPending || this.unconfirmed) {
+          const remote = await this.pull(saving ? "send" : "refresh");
+          if (!remote || this.stopped) continue;
+          if (remote.token !== this.token) this.receive(remote);
         }
+
+        // A background refresh can also uncover changes that still need to be sent.
+        if (saving || this.unconfirmed || this.hasUnsentChanges()) await this.push();
       }
     } finally {
       this.running = false;
     }
   }
 
-  private async pull() {
-    const remote = await this.request("refresh", (client) => client.getSync());
-
-    if (!remote) {
-      return;
-    }
-
-    if (remote.token !== this.token) {
-      this.receive(remote);
-    }
-
-    // including changes that failed to send before, now that the server can be reached
-    if (this.hasUnsentChanges()) {
-      this.pending = true;
+  private async pull(operation: "send" | "refresh") {
+    this.refreshPending = false;
+    this.refreshing = true;
+    try {
+      return await this.request(operation, (client) => client.getSync());
+    } finally {
+      this.refreshing = false;
     }
   }
 
   private async push() {
     const current = this.store.get();
-    const patch = createPatch(this.synced, current);
+    // If the user changed or undid a timed-out edit, retire its token before sending a
+    // different patch. An empty patch either advances the token without changing settings
+    // or returns the winning write. A second timeout still leaves just one possible edit.
+    const retiring = this.unconfirmed && changedSettings(this.unconfirmed, current).size > 0;
+    const patch = retiring ? [] : createPatch(this.synced, current);
 
-    if (!patch.length) {
+    if (!retiring && !patch.length) {
       return;
     }
 
@@ -133,14 +133,24 @@ export class ConfigSync {
     const result = await this.request("send", (client) => client.patchSync({ token, patch }));
 
     if (!result) {
-      // changes stay unsynchronized and are retried with the next change or refresh
+      this.unconfirmed ??= current;
       return;
     }
 
     if (result.type === "success") {
+      this.unconfirmed = undefined;
       this.token = result.token;
+      if (retiring) {
+        if (this.hasUnsentChanges()) this.pending = true;
+        return;
+      }
+
+      // Compare the accepted patch with its actual base, including any changes merged after a conflict.
+      const previous = this.withDefaults(this.synced);
       this.synced = current;
+      this.onSaved?.(previous, current);
     } else if (result.token === token) {
+      this.unconfirmed = undefined;
       // the server's data didn't change, but the patch couldn't be applied to it. Sending the same changes again
       // would fail the same way, so the server's data replaces them
       this.token = result.token;
@@ -174,22 +184,27 @@ export class ConfigSync {
 
   /** Replaces the local data with newer data from the server, keeping the settings changed since the last sync. */
   private receive(remote: WebData) {
-    const local = this.store.get() as Record<string, unknown>;
-    const changed = changedSettings(this.withDefaults(this.synced), local);
-    const config: Record<string, unknown> = { ...this.withDefaults(remote.data) };
+    const local = this.store.get();
+    const previous = this.withDefaults(this.synced);
+    const downloaded = this.withDefaults(remote.data);
+    const changed = changedSettings(previous, local);
 
-    // each setting is taken as a whole, so that e.g. resin's value and time always come from the same device
-    for (const key of changed) {
-      if (key in local) {
-        config[key] = local[key];
-      } else {
-        delete config[key];
+    if (this.unconfirmed) {
+      // Recover edits whose response was lost. Keep unrelated remote changes on both sides
+      // of the comparison so they don't trigger reminders on this device.
+      const different = changedSettings(this.unconfirmed, downloaded);
+      const confirmed = [...changedSettings(previous, this.unconfirmed)].filter((key) => !different.has(key));
+      if (confirmed.length) {
+        this.onSaved?.(copySettings(downloaded, previous, confirmed), downloaded);
+        // Keep subsequent edits even if they revert to the last known value.
+        for (const key of confirmed) changed.add(key);
       }
+      this.unconfirmed = undefined;
     }
 
     this.token = remote.token;
     this.synced = remote.data;
-    this.update(config as Config);
+    this.update(copySettings(downloaded, local, changed));
   }
 
   /** Sets the store to data that came from the server. */
@@ -207,4 +222,17 @@ export class ConfigSync {
 /** Returns the top-level keys whose values differ between two configs. */
 function changedSettings(a: object, b: object) {
   return new Set(createPatch(a, b).map(({ path }) => Pointer.fromJSON(path).tokens[1]));
+}
+
+/** Take each setting as a whole so a counter's value and time always come from the same device. */
+function copySettings(base: Config, source: Record<string, unknown>, keys: Iterable<string>): Config {
+  const config: Record<string, unknown> = { ...base };
+  for (const key of keys) {
+    if (key in source) {
+      config[key] = source[key];
+    } else {
+      delete config[key];
+    }
+  }
+  return config as Config;
 }

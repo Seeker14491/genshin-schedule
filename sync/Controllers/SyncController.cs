@@ -55,7 +55,7 @@ public class SyncController(SyncDbContext db, ILogger<SyncController> logger) : 
 
         try
         {
-            var user = await db.Users.Include(u => u.WebData).FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await db.Users.AsNoTracking().Include(u => u.WebData).FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user?.WebData == null)
                 return Unauthorized();
@@ -78,15 +78,29 @@ public class SyncController(SyncDbContext db, ILogger<SyncController> logger) : 
                 return BadRequest(WebData.FromDbModel(data, user.CreatedTime));
             }
 
-            data.Token = Guid.NewGuid();
+            // A timed-out request and its retry can both have read the same token. Only one
+            // may commit, even when the retry is an empty patch to invalidate the old token.
+            var nextToken = Guid.NewGuid();
+            var updated = await db.WebData
+                .Where(d => d.Id == data.Id && d.Token == request.Token)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(d => d.Data, data.Data)
+                    .SetProperty(d => d.Token, nextToken));
 
-            await db.SaveChangesAsync();
+            if (updated == 0)
+            {
+                var latest = await db.WebData.AsNoTracking().FirstOrDefaultAsync(d => d.Id == data.Id);
+                if (latest == null)
+                    return Unauthorized();
+
+                return BadRequest(WebData.FromDbModel(latest, user.CreatedTime));
+            }
 
             _actions.WithLabels("patch").Inc();
 
             return Ok(new SyncResponse
             {
-                Token = data.Token
+                Token = nextToken
             });
         }
         catch (Exception e)

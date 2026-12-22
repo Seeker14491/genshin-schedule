@@ -93,6 +93,14 @@ describe("local config", () => {
 });
 
 describe("withDefaults", () => {
+  it("starts Realm Currency full at Trust Rank 1 and preserves a saved zero balance", () => {
+    expect(defaults.realmRank).toBe(1);
+    expect(defaults.realmCurrency).toEqual({ value: 300, time: 1000 });
+
+    const realmCurrency = { value: 0, time: 500 };
+    expect(withDefaults({ realmCurrency }, defaults).realmCurrency).toEqual(realmCurrency);
+  });
+
   it("fills in missing keys and keeps keys the site doesn't use", () => {
     expect(withDefaults({ server: "Asia", stats: [] } as object, defaults)).toEqual({
       ...defaults,
@@ -185,10 +193,10 @@ describe("validateConfigData", () => {
 });
 
 describe("Silver Palace settings", () => {
-  it("updates the pre-launch buttons for Gauntlets, Case Reviews and Stabilisers, preserving custom sets", () => {
+  it("uses the launch costs by default and preserves saved Vitality buttons, including the pre-launch set", () => {
     expect(defaults.vitalityCalcButtons).toEqual([-60, -30, 60]);
-    const old = { vitalityCalcButtons: [-60, -40, -30, -20, 60] };
-    expect(withDefaults(old, defaults).vitalityCalcButtons).toEqual(defaults.vitalityCalcButtons);
+    const saved = { vitalityCalcButtons: [-60, -40, -30, -20, 60] };
+    expect(withDefaults(saved, defaults)).toMatchObject(saved);
     const custom = { vitalityCalcButtons: [-60, -40, -30, -10, 60] };
     expect(withDefaults(custom, defaults)).toMatchObject(custom);
   });

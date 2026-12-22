@@ -141,7 +141,7 @@ async function start(fetchFn: typeof fetch): Promise<void> {
       }
     });
 
-    // Only local edits should queue reminders. A downloaded counter already has its own reminder.
+    // Only accepted edits change reminders. Downloads and rejected patches leave the server's queue alone.
     const stopSync = configSync.start((before, after) => updateNotifications(current.token, before, after));
     // Older servers have no account timestamp. Save missing counters once using the normal conflict handling.
     if (initial.accountCreatedAt === undefined && (!initial.data.resin || !initial.data.vitality)) {

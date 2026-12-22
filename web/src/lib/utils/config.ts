@@ -1,4 +1,5 @@
 import { type Counter, Resin, Vitality } from "#lib/db/energy.ts";
+import { getCurrencyCap } from "#lib/db/realms.ts";
 import type { Language } from "#lib/languages.ts";
 
 export type Server = "America" | "Europe" | "Asia" | "TW, HK, MO";
@@ -49,6 +50,8 @@ export const ServerList: Config["server"][] = ["America", "Europe", "Asia", "TW,
 
 /** Creates the default config. `now` is the time new counters start from. */
 export function getDefaultConfig(now: number): Config {
+  const realmRank = 1;
+
   return {
     language: "default",
     server: "America",
@@ -60,11 +63,8 @@ export function getDefaultConfig(now: number): Config {
     resinNotifyEnabled: true,
     resinNotifyMark: Resin.cap,
     realmEnergy: 0,
-    realmRank: 1,
-    realmCurrency: {
-      value: 0,
-      time: now,
-    },
+    realmRank,
+    realmCurrency: { value: getCurrencyCap(realmRank), time: now },
     resinCalcButtons: [-60, -40, -30, -20, -10, 60],
     silverPalaceServer: "America",
     silverPalaceTimeZone: "local",
@@ -92,7 +92,6 @@ export function getLocalCounterStart(storage: Storage, now: number): number {
 
 // the default resin buttons before -60 and +60 replaced +10
 const OldDefaultResinButtons = [-40, -30, -20, -10, 10];
-const OldDefaultVitalityButtons = [-60, -40, -30, -20, 60];
 
 function matchesButtons(buttons: number[], previous: number[]) {
   return (
@@ -104,15 +103,12 @@ function matchesButtons(buttons: number[], previous: number[]) {
  * Fills in defaults for keys missing from saved data.
  *
  * Signed-in users' data also has the defaults of when they first changed something, since the first sync saves them.
- * Replace the exact old default button sets and keep custom selections.
+ * Replace the old Resin default. Any saved Vitality button combination is a valid user selection.
  */
 export function withDefaults(data: Partial<Config>, defaults: Config): Config {
   const config = { ...defaults, ...data };
   if (matchesButtons(config.resinCalcButtons, OldDefaultResinButtons)) {
     config.resinCalcButtons = defaults.resinCalcButtons;
-  }
-  if (matchesButtons(config.vitalityCalcButtons, OldDefaultVitalityButtons)) {
-    config.vitalityCalcButtons = defaults.vitalityCalcButtons;
   }
 
   return config;
